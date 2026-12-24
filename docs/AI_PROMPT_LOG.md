@@ -87,3 +87,18 @@ Add privacy and guardrail checks to Tomato's LLM gateway. Detect and redact Indi
 </details>
 
 **Outcome:** PII redaction, blocked-topic matching and JSON-schema validation. Hindi coverage is limited to Devanagari digits.
+
+## 2026-12-25: Add per-team semantic cache on pgvector
+
+### PR-07: Semantic caching
+
+**Files:** `tomato/cache.py`
+
+<details>
+<summary>Prompt</summary>
+
+Add semantic caching to Tomato using PostgreSQL and pgvector. Support configurable similarity thresholds and TTL, with strict team-level isolation. Only reuse cached responses when the model, parameters, and context are compatible. Skip caching for tool requests, PII-redacted requests, and chaos-testing requests. Also handle expiration, invalidation, and cache hit/miss metrics. Prioritize response correctness over cache hit rate and add tests for isolation, expiration, and bypass conditions.
+
+</details>
+
+**Outcome:** Per-team embedding cache with exact matching on context and parameters, threshold and TTL.

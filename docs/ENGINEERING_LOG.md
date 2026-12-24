@@ -45,3 +45,13 @@ Configuration is read from environment variables, with a default model catalog t
 **Decision.** Pattern-based redaction of email, PAN, phone and Aadhaar (Devanagari digits included), whole-word topic matching and JSON-schema validation, kept as separate functions.
 
 **Consequences.** Regular expressions and keywords can miss cases or match too much.
+
+## 2026-12-25: Add per-team semantic cache on pgvector
+
+### ADR-0005: Conservative, per-team semantic cache
+
+**Context.** Repeated questions add cost and latency, but a loose match can return a wrong answer or leak across teams.
+
+**Decision.** pgvector lookup scoped to the team. Parameters, earlier messages, policy, numbers and negations must match exactly; requests with tools are skipped. Threshold and TTL are team settings.
+
+**Consequences.** Correctness is favoured over hit rate.

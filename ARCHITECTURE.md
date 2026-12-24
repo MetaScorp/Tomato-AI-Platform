@@ -58,6 +58,10 @@ Requests per minute are limited per key with a sliding window in Redis. Token an
 
 `tomato/guard.py` redacts email addresses, PAN, Indian phone numbers and Aadhaar numbers, including numbers written in Devanagari digits. Blocked topics are matched as whole words. Structured output is validated against the requested JSON schema.
 
+## Semantic cache
+
+Entries are isolated per team and matched on the embedding of the last user message. Model, parameters, earlier messages, routing policy, numbers and negations must match exactly. Similarity threshold and TTL are team settings. Requests with tools are not cached.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
@@ -66,3 +70,4 @@ Requests per minute are limited per key with a sliding window in Redis. Token an
 | No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
 | Budgets checked before a request, charged after | Simple accounting | Concurrent requests can overshoot a budget |
 | Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |
+| Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |
