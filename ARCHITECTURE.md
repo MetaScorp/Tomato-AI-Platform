@@ -1,0 +1,44 @@
+# Architecture
+
+Tomato is being built as a multi-tenant LLM platform that gives product teams one OpenAI-compatible API over several providers.
+
+## Data stores
+
+**PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
+
+**Redis** is the shared store for runtime state.
+
+## Data model
+
+```mermaid
+erDiagram
+    teams ||--o{ keys : owns
+    teams ||--o{ cache : "scopes"
+    teams ||--o{ traces : produces
+    prompts ||--o| live_prompts : "promoted as"
+    datasets ||--o{ runs : "evaluated in"
+```
+
+| Table | Main columns | Notes |
+| --- | --- | --- |
+| `teams` | name, policy, routes, rpm, token_budget, budget_inr, blocked_topics, cache_threshold, cache_ttl, ab, shadow | All per-team settings |
+| `keys` | team_id, hash, prefix, revoked | Foreign key to `teams`, deleted with the team |
+| `prompts` | name, version, template | Primary key (name, version) |
+| `live_prompts` | name, version | Promoted version of each prompt |
+| `datasets` | name, cases | Evaluation cases as JSON |
+| `runs` | id, config, status, results | Evaluation runs; the dataset is named in `config` |
+| `cache` | team_id, context, embedding (768), response, expires_at | Indexed on (team_id, context) |
+| `traces` | id, ts, team_id, provider, model, status, tokens, cost_inr, latency_ms, attempts, shadow_of, request, response | Indexed on ts |
+| `orders` | id, customer_id, item, amount, status, delivered_at, refunded | Demo data for the refund agent |
+
+Only `keys.team_id` is enforced as a foreign key; the other relationships are by value.
+
+## Configuration
+
+`tomato/config.py` reads all settings from environment variables. Providers and the model catalog (price, quality and latency per model) have defaults that can be replaced with the `PROVIDERS` and `MODELS` JSON variables. A provider is enabled only when its API key is set.
+
+## Trade-offs
+
+| Decision | Benefit | Cost |
+| --- | --- | --- |
+| PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
