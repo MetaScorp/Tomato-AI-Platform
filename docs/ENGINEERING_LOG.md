@@ -15,3 +15,13 @@ Decisions and technical changes, in commit order.
 **Consequences.** One datastore to run and back up. A large trace table may later need partitioning.
 
 Configuration is read from environment variables, with a default model catalog that can be replaced through `PROVIDERS` and `MODELS`.
+
+## 2026-12-25: Add provider routing with retries, fallback and circuit breaker
+
+### ADR-0002: Routing kept separate from the request handlers
+
+**Context.** Providers differ in cost, latency, quality and availability.
+
+**Decision.** A routing module with `cheapest`, `fastest` and `quality` policies, exponential-backoff retries, a per-provider circuit breaker and fallback. A stream is not moved to another provider once it has started. Gemini thought signatures are removed before requests to other providers.
+
+**Consequences.** Handlers do not depend on provider HTTP details. Routing depends on the accuracy of catalog prices and latencies.

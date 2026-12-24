@@ -29,3 +29,31 @@ Design the PostgreSQL database schema for Tomato based on the existing platform 
 </details>
 
 **Outcome:** Relational schema with constraints and indexes, and pgvector for the semantic cache.
+
+## 2026-12-25: Add provider routing with retries, fallback and circuit breaker
+
+### PR-03: Provider routing, reliability and fallback
+
+**Files:** `tomato/providers.py`
+
+<details>
+<summary>Prompt</summary>
+
+Build the provider routing system for Tomato with three policies: Cheapest, Fastest, and Best Quality. Keep routing separate from provider HTTP integrations and use a common interface for chat completions and streaming. Add configurable timeouts, retries with exponential backoff, rate-limit and 5xx handling, and circuit breakers. Support the X-Tomato-Chaos: fail-provider=<name> header for testing provider failures. Track fallback details and preserve the OpenAI API response format. Never switch providers silently after streaming has started. Include implementation and failure-handling tests.
+
+</details>
+
+**Outcome:** Three routing policies with retries, circuit breaker, fallback and the chaos switch. No provider switch once a stream has started.
+
+### PR-04: Gemini compatibility
+
+**Files:** `tomato/providers.py`
+
+<details>
+<summary>Prompt</summary>
+
+Fix conversation-history and tool-call compatibility issues between Gemini and other LLM providers. Preserve Gemini thought signatures when replaying conversation history, but remove unsupported provider-specific metadata before sending requests to other providers. Keep standard OpenAI tool-call structures unchanged, avoid modifying the original request payload, and handle missing or malformed metadata safely. Add regression tests for multi-turn tool calls.
+
+</details>
+
+**Outcome:** Gemini thought signatures are kept in Gemini history and unsupported metadata is removed for other providers.

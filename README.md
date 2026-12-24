@@ -1,6 +1,10 @@
 # Tomato AI Platform
 An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic caching and tracing, plus a refund-resolution agent built on it.
 
+## Features
+
+- Cheapest, fastest and quality routing with retries, fallback and circuit breaker
+
 ## Status
 
 The platform modules are in place under `tomato/`; the HTTP API is not yet wired up.
@@ -12,6 +16,7 @@ The platform modules are in place under `tomato/`; the HTTP API is not yet wired
 | `tomato/config.py` | Environment configuration and model catalog |
 | `tomato/db.py` | PostgreSQL and Redis clients |
 | `tomato/schema.sql` | Database schema and demo orders |
+| `tomato/providers.py` | Routing, retries, fallback, circuit breaker |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 

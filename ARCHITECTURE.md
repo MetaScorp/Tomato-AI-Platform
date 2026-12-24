@@ -6,7 +6,7 @@ Tomato is being built as a multi-tenant LLM platform that gives product teams on
 
 **PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
 
-**Redis** is the shared store for runtime state.
+**Redis** holds circuit breaker state and model latency averages.
 
 ## Data model
 
@@ -33,12 +33,24 @@ erDiagram
 
 Only `keys.team_id` is enforced as a foreign key; the other relationships are by value.
 
+| Redis key | Contents |
+| --- | --- |
+| `latency` | average latency per model |
+| `breaker:failures:*`, `breaker:open:*` | circuit breaker state |
+
 ## Configuration
 
 `tomato/config.py` reads all settings from environment variables. Providers and the model catalog (price, quality and latency per model) have defaults that can be replaced with the `PROVIDERS` and `MODELS` JSON variables. A provider is enabled only when its API key is set.
+
+## Providers and routing
+
+`tomato/providers.py` calls each provider through its OpenAI-compatible endpoint. Policies are `cheapest`, `fastest` and `quality`. Retryable errors are retried with exponential backoff and count towards a per-provider circuit breaker. A provider can be failed for one request through the chaos set. Gemini thought signatures are kept in Gemini history and removed for other providers.
+
+There is no switch to another provider once a stream has started.
 
 ## Trade-offs
 
 | Decision | Benefit | Cost |
 | --- | --- | --- |
 | PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
+| No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
