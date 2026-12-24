@@ -6,7 +6,7 @@ Tomato is being built as a multi-tenant LLM platform that gives product teams on
 
 **PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
 
-**Redis** holds circuit breaker state and model latency averages.
+**Redis** holds circuit breaker state and model latency averages and rate-limit windows and monthly usage counters.
 
 ## Data model
 
@@ -37,6 +37,8 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 | --- | --- |
 | `latency` | average latency per model |
 | `breaker:failures:*`, `breaker:open:*` | circuit breaker state |
+| `rpm:<key>` | request window per key |
+| `usage:<team>:<YYYY-MM>` | monthly tokens and INR |
 
 ## Configuration
 
@@ -48,9 +50,14 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 
 There is no switch to another provider once a stream has started.
 
+## Limits and budgets
+
+Requests per minute are limited per key with a sliding window in Redis. Token and INR budgets are per team and per calendar month (UTC).
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
 | --- | --- | --- |
 | PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
 | No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
+| Budgets checked before a request, charged after | Simple accounting | Concurrent requests can overshoot a budget |

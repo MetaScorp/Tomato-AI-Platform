@@ -25,3 +25,13 @@ Configuration is read from environment variables, with a default model catalog t
 **Decision.** A routing module with `cheapest`, `fastest` and `quality` policies, exponential-backoff retries, a per-provider circuit breaker and fallback. A stream is not moved to another provider once it has started. Gemini thought signatures are removed before requests to other providers.
 
 **Consequences.** Handlers do not depend on provider HTTP details. Routing depends on the accuracy of catalog prices and latencies.
+
+## 2026-12-25: Add per-key rate limiting and team budgets
+
+### ADR-0003: Redis for rate limits and usage counters
+
+**Context.** Concurrent requests must share rate-limit and budget state.
+
+**Decision.** A per-key sliding window in a sorted set for requests per minute, and per-team monthly token and INR counters.
+
+**Consequences.** Redis becomes a runtime dependency. Budgets are checked before a request and charged after it.

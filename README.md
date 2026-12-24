@@ -4,6 +4,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 ## Features
 
 - Cheapest, fastest and quality routing with retries, fallback and circuit breaker
+- Per-key rate limits and per-team monthly token and ₹ budgets
 
 ## Status
 
@@ -17,6 +18,7 @@ The platform modules are in place under `tomato/`; the HTTP API is not yet wired
 | `tomato/db.py` | PostgreSQL and Redis clients |
 | `tomato/schema.sql` | Database schema and demo orders |
 | `tomato/providers.py` | Routing, retries, fallback, circuit breaker |
+| `tomato/limits.py` | Rate limits and budgets |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 

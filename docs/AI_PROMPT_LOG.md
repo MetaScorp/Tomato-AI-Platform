@@ -57,3 +57,18 @@ Fix conversation-history and tool-call compatibility issues between Gemini and o
 </details>
 
 **Outcome:** Gemini thought signatures are kept in Gemini history and unsupported metadata is removed for other providers.
+
+## 2026-12-25: Add per-key rate limiting and team budgets
+
+### PR-05: Budgets and rate limits
+
+**Files:** `tomato/limits.py`
+
+<details>
+<summary>Prompt</summary>
+
+Implement usage limits for Tomato, including per-team token budgets, INR spending limits, and per-key requests-per-minute limits. Use atomic Redis operations to handle concurrent requests safely. Reserve estimated costs before provider execution and reconcile them with actual usage afterward. Handle failed requests, timeouts, retries, duplicate requests, and Redis unavailability. Return consistent HTTP 429 responses when limits are reached. Add unit and concurrency tests to verify that parallel requests cannot bypass limits.
+
+</details>
+
+**Outcome:** Per-key requests-per-minute window and per-team monthly token and INR usage in Redis.
