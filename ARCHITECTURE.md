@@ -54,6 +54,10 @@ There is no switch to another provider once a stream has started.
 
 Requests per minute are limited per key with a sliding window in Redis. Token and INR budgets are per team and per calendar month (UTC).
 
+## Guardrails
+
+`tomato/guard.py` redacts email addresses, PAN, Indian phone numbers and Aadhaar numbers, including numbers written in Devanagari digits. Blocked topics are matched as whole words. Structured output is validated against the requested JSON schema.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
@@ -61,3 +65,4 @@ Requests per minute are limited per key with a sliding window in Redis. Token an
 | PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
 | No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
 | Budgets checked before a request, charged after | Simple accounting | Concurrent requests can overshoot a budget |
+| Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |

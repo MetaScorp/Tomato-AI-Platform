@@ -35,3 +35,13 @@ Configuration is read from environment variables, with a default model catalog t
 **Decision.** A per-key sliding window in a sorted set for requests per minute, and per-team monthly token and INR counters.
 
 **Consequences.** Redis becomes a runtime dependency. Budgets are checked before a request and charged after it.
+
+## 2026-12-25: Add PII redaction, blocked topics and schema validation
+
+### ADR-0004: Guardrails in one module
+
+**Context.** Personal data and blocked topics have to be handled the same way for every team.
+
+**Decision.** Pattern-based redaction of email, PAN, phone and Aadhaar (Devanagari digits included), whole-word topic matching and JSON-schema validation, kept as separate functions.
+
+**Consequences.** Regular expressions and keywords can miss cases or match too much.

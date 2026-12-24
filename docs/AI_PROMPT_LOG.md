@@ -72,3 +72,18 @@ Implement usage limits for Tomato, including per-team token budgets, INR spendin
 </details>
 
 **Outcome:** Per-key requests-per-minute window and per-team monthly token and INR usage in Redis.
+
+## 2026-12-25: Add PII redaction, blocked topics and schema validation
+
+### PR-06: Privacy, guardrails and structured output
+
+**Files:** `tomato/guard.py`
+
+<details>
+<summary>Prompt</summary>
+
+Add privacy and guardrail checks to Tomato's LLM gateway. Detect and redact Indian phone numbers, email addresses, Aadhaar, and PAN identifiers, including common Hindi and formatting variations. Enforce team-level blocked-topic policies and support JSON Schema validation with one controlled repair retry. Keep PII detection, topic filtering, and schema validation separate. Make sure secrets and unredacted PII are not exposed in logs or traces. Document the limitations of regex and keyword-based detection.
+
+</details>
+
+**Outcome:** PII redaction, blocked-topic matching and JSON-schema validation. Hindi coverage is limited to Devanagari digits.
