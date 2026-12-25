@@ -6,7 +6,7 @@ from jsonschema import ValidationError, validate
 PII = [
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
     ("PAN", re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b", re.I)),
-    ("PHONE", re.compile(r"(?<![\w-])(?:\+?91[\s-]?|0)?[6-9]\d{9}(?![\w-])")),
+    ("PHONE", re.compile(r"(?<![\w-])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![\w-])")),
     ("AADHAAR", re.compile(r"(?<![\w-])\d{4}[\s-]?\d{4}[\s-]?\d{4}(?![\w-])")),
 ]
 DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")

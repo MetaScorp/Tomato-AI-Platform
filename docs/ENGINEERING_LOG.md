@@ -169,3 +169,7 @@ Added `app.py`, which mounts the gateway, control plane, agent and MCP server in
 ## 2026-12-25: Fix off-by-one that rejected the last allowed request per minute
 
 Fixed an off-by-one in the rate limiter: the request that filled the window was rejected, so a limit of N allowed only N-1.
+
+## 2026-12-25: Redact phone numbers written with a space or hyphen
+
+Phone numbers written as two groups of five digits, separated by a space or hyphen, are now redacted.
