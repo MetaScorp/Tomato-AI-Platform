@@ -26,14 +26,7 @@ async def candidates(model, policy):
         "quality": lambda m: -m["quality"],
     }
     ordered = sorted(config.MODELS, key=keys.get(policy, keys["cheapest"]))
-    pinned = [m for m in ordered if model in (m["model"], f"{m['provider']}/{m['model']}")]
-    rest = [m for m in ordered if m not in pinned]
-    if rest:
-        primary = (pinned or rest)[0]["provider"]
-        rest.sort(key=lambda m: m["provider"] == primary)
-        if not pinned:
-            rest.insert(0, rest.pop(next(i for i, m in enumerate(rest) if m == ordered[0])))
-    return pinned + rest
+    return sorted(ordered, key=lambda m: model not in (m["model"], f"{m['provider']}/{m['model']}"))
 
 
 def cost_inr(model, prompt_tokens, completion_tokens):
@@ -125,7 +118,8 @@ async def route(body, models, chaos=frozenset(), stream=False):
                 response = getattr(error, "response", None)
                 code = response.status_code if response is not None else 504
                 attempts.append({"provider": name, "model": model["model"], "error": code})
-                status, message = (code if code < 500 else 502), str(error) or "Provider timeout"
+                status = code if code in (400, 422, 429, 504) else 502
+                message = str(error) or "Provider timeout"
                 if code not in RETRYABLE:
                     break
                 await record_failure(name)

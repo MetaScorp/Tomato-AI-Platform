@@ -91,3 +91,7 @@ A request with no messages is rejected with a 400 error.
 **Decision.** The relay charges usage and writes the trace in a shielded cleanup block, estimating tokens when the provider sends none.
 
 **Consequences.** Disconnected requests still count against the budget.
+
+## 2026-12-25: Simplify candidate ordering and tidy upstream error statuses
+
+Candidate ordering is now a single sort: policy order with the requested model first. Upstream errors are reported as 400, 422, 429 or 504 where those apply, and 502 otherwise. Fixed a duplicate `status` argument when a rejected request was traced.

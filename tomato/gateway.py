@@ -128,7 +128,8 @@ async def chat(
     background.add_task(after, team, trace, body, state := {})
 
     async def reject(status, message, code, **extra):
-        await traces.emit(**trace, status=status, latency_ms=(time.perf_counter() - started) * 1000, **extra)
+        elapsed = (time.perf_counter() - started) * 1000
+        await traces.emit(**{**trace, "status": status, "latency_ms": elapsed, **extra})
         response = fail(status, message, code)
         response.background = background
         return response
