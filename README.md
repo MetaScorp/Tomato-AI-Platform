@@ -19,6 +19,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | Path | Contents |
 | --- | --- |
 | `app.py` | Single-process application |
+| `services/` | Separate entry points for each web service |
 | `tomato/config.py` | Environment configuration and model catalog |
 | `tomato/db.py` | PostgreSQL and Redis clients |
 | `tomato/schema.sql` | Database schema and demo orders |
@@ -35,6 +36,9 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | `tomato/agent.py` | Refund agent |
 | `tomato/mcp.py` | MCP server |
 | `tomato/static/` | Admin UI |
+| `tomato/worker.py` | Background worker |
+| `tomato/seed.py` | Demo data and agent key |
+| `docker-compose.yml` | Local multi-service setup |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 
@@ -68,9 +72,31 @@ GEMINI_API_KEY=your-gemini-key
 GATEWAY_URL=http://localhost:8000
 ```
 
+Seed the database, then copy the printed `AGENT_API_KEY=...` line into `.env`:
+
+```bash
+set -a; source .env; set +a
+python -m tomato.seed
+```
+
+Start the application:
+
 ```bash
 set -a; source .env; set +a
 uvicorn app:app --port 8000
 ```
 
 The Admin UI is at http://localhost:8000 and the API reference at http://localhost:8000/docs.
+
+### Docker Compose
+
+Copy `.env.example` to `.env` and set the provider keys and `ADMIN_TOKEN`.
+
+```bash
+docker compose up -d --build
+docker compose run --rm control python -m tomato.seed
+```
+
+Add the printed `AGENT_API_KEY` to `.env` and run `docker compose up -d` again.
+
+The gateway listens on port 8000 and the control plane with the Admin UI on port 8001.

@@ -10,6 +10,7 @@ flowchart LR
     Gateway --> Providers[Groq / Gemini / OpenAI]
     Gateway --> Redis[(Redis)]
     Gateway --> Postgres[(Postgres + pgvector)]
+    Redis --> Worker[Trace writer and eval runner] --> Postgres
     Control[Control plane, UI, MCP] --> Postgres
 ```
 
@@ -108,6 +109,10 @@ Evaluation runs compare prompt versions across models and record accuracy, laten
 
 The UI is a single page served at `/` that uses the admin API. The MCP server at `POST /mcp` exposes `spend_by_team`, `platform_stats` behind the admin token.
 
+## Processes
+
+Docker Compose runs the gateway (port 8000), the control plane (port 8001, including the agent and MCP) and a worker for traces and evaluations. With `INLINE_WORKER=1`, the default, that work runs inside the web process instead.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
@@ -119,3 +124,4 @@ The UI is a single page served at `/` that uses the admin API. The MCP server at
 | Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |
 | Traces written asynchronously | No database write on the request path | Traces appear shortly after the request |
 | Structured output is buffered before streaming | The whole reply is checked first | No token-by-token delivery for these requests |
+| Inline background processing by default | Runs without a worker process | Weaker lifecycle guarantees than a dedicated worker |

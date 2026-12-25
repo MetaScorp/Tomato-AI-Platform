@@ -1,0 +1,30 @@
+x-service: &service
+  build: .
+  env_file: .env
+  environment: &env
+    DATABASE_URL: postgresql://postgres:postgres@postgres/postgres
+    REDIS_URL: redis://redis:6379/0
+    INLINE_WORKER: "0"
+    GATEWAY_URL: http://gateway:8000
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_started}
+
+services:
+  gateway:
+    <<: *service
+    command: uvicorn services.gateway:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+  control:
+    <<: *service
+    command: uvicorn services.control:app --host 0.0.0.0 --port 8001
+    ports: ["8001:8001"]
+  worker:
+    <<: *service
+    command: python -m tomato.worker
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_PASSWORD: postgres}
+    healthcheck: {test: pg_isready -U postgres, interval: 3s}
+  redis:
+    image: redis:7-alpine

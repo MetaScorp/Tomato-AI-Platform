@@ -135,3 +135,23 @@ The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1` and require the admin
 **Consequences.** No build step or separate frontend service.
 
 Added `app.py`, which mounts the gateway, control plane, agent and MCP server in one application.
+
+## 2026-12-25: Add worker, seed script and multi-service compose setup
+
+### ADR-0014: Separate processes for gateway, control plane and worker
+
+**Context.** Admin and background work should not slow live traffic.
+
+**Options considered.** Single application; fully distributed microservices; a few services with clear boundaries.
+
+**Decision.** `services/` holds one entry point per web service, and `tomato.worker` consumes traces and evaluation jobs.
+
+**Consequences.** Clear separation without many small services. More processes to deploy.
+
+### ADR-0015: Inline or dedicated background processing
+
+**Context.** Not every deployment target can run a long-lived worker.
+
+**Decision.** `INLINE_WORKER=1` processes traces and evaluations inside the web process; Compose sets it to `0` and runs the worker.
+
+**Consequences.** Inline processing has weaker lifecycle guarantees than a dedicated worker.

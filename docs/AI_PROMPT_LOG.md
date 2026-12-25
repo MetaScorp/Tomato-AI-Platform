@@ -213,3 +213,18 @@ Build an admin dashboard for Tomato using the existing control-plane APIs. Inclu
 </details>
 
 **Outcome:** Admin page for teams, keys, prompts, evaluations, traces, statistics and the agent.
+
+## 2026-12-25: Add worker, seed script and multi-service compose setup
+
+### PR-15: Deployment
+
+**Files:** `Dockerfile`, `docker-compose.yml`, `services/`
+
+<details>
+<summary>Prompt</summary>
+
+Prepare the deployment setup for Tomato using Docker Compose and Nginx. Include the API gateway, control plane, agent, Redis, PostgreSQL with pgvector, background workers, and reverse proxy. Create the Dockerfile, Compose configuration, Nginx config, environment examples, and deployment instructions. Also review the existing Vercel configuration and explain any deployment limitations or compatibility issues.
+
+</details>
+
+**Outcome:** Dockerfile and Compose setup with separate gateway, control plane and worker.
