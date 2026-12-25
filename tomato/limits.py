@@ -13,7 +13,7 @@ async def allow_request(key_id, rpm):
         pipe.zcard(name)
         pipe.expire(name, 61)
         count = (await pipe.execute())[2]
-    if count >= rpm:
+    if count > rpm:
         await r.zrem(name, member)
         return False
     return True
