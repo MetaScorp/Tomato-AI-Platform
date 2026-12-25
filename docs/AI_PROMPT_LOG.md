@@ -175,3 +175,41 @@ Build a reference refund-resolution agent using Tomato's OpenAI-compatible gatew
 </details>
 
 **Outcome:** Tool-using agent over mock orders, calling models through the gateway.
+
+## 2026-12-25: Add admin UI, dashboard and MCP server
+
+### PR-13: MCP server
+
+**Files:** `tomato/mcp.py`
+
+<details>
+<summary>Prompt</summary>
+
+Add an MCP server to expose Tomato's operational tools.
+
+Include three tools:
+
+- Find the highest-spending team for a given date.
+- Get aggregated platform statistics.
+- Explain an individual request using its trace ID.
+
+Use structured input schemas, validate parameters, and enforce admin authentication. Reuse existing control-plane and database services instead of duplicating logic.
+
+Make sure API keys and PII are never exposed. Add integration tests for all three tools.
+
+</details>
+
+**Outcome:** `spend_by_team` and `platform_stats` tools behind the admin token.
+
+### PR-14: Admin dashboard
+
+**Files:** `tomato/static/index.html`
+
+<details>
+<summary>Prompt</summary>
+
+Build an admin dashboard for Tomato using the existing control-plane APIs. Include team management, API-key creation and revocation, budget controls, provider and routing settings, prompt management, evaluation results, and request trace exploration. Add spending breakdowns and platform metrics such as p50/p95 latency, error rates, and cache hits. Keep the interface clean and easy to use, with a focus on day-to-day platform operations and maintainability.
+
+</details>
+
+**Outcome:** Admin page for teams, keys, prompts, evaluations, traces, statistics and the agent.

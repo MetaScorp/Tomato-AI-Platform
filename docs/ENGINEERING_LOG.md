@@ -117,3 +117,21 @@ The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1` and require the admin
 **Decision.** Model calls go only through the gateway. Three tools over a mock orders table; refund rules and single execution are enforced by one SQL update.
 
 **Consequences.** Demonstrates routing and tracing end to end. It is not a payment integration.
+
+## 2026-12-25: Add admin UI, dashboard and MCP server
+
+### ADR-0012: MCP server for operations
+
+**Context.** Operators need structured access to spend and platform statistics.
+
+**Decision.** A JSON-RPC endpoint at `POST /mcp` behind the admin token, reusing the control-plane queries.
+
+### ADR-0013: Single-page admin UI
+
+**Context.** Teams, keys, budgets, prompts, evaluations and traces need one place to be managed.
+
+**Decision.** A static page that uses only the admin API.
+
+**Consequences.** No build step or separate frontend service.
+
+Added `app.py`, which mounts the gateway, control plane, agent and MCP server in one application.

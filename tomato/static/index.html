@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato AI Platform</title>
+<style>
+  body{font:14px system-ui;margin:0 auto;max-width:1100px;padding:16px;color:#222}
+  h1{color:#c62828}nav button{margin-right:4px}
+  table{border-collapse:collapse;width:100%;margin:8px 0;display:block;overflow-x:auto}
+  th,td{border:1px solid #ddd;padding:4px 8px;text-align:left;vertical-align:top;max-width:320px;overflow-wrap:anywhere}
+  textarea,input{font:inherit;padding:4px}textarea{width:100%;min-height:90px}
+  button{font:inherit;padding:4px 10px;cursor:pointer}
+  pre{background:#f6f6f6;padding:8px;white-space:pre-wrap}
+</style>
+<h1>Tomato AI Platform</h1>
+<input id="token" type="password" placeholder="Admin token">
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const $ = id => document.getElementById(id)
+$('token').value = sessionStorage.getItem('token') || ''
+$('token').onchange = () => { sessionStorage.setItem('token', $('token').value); show(current) }
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: {Authorization: 'Bearer ' + $('token').value, 'Content-Type': 'application/json'},
+    body: body && JSON.stringify(body)
+  })
+  const data = res.status === 204 ? null : await res.json()
+  if (!res.ok) throw new Error(JSON.stringify(data.detail || data))
+  return data
+}
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const cell = v => esc(typeof v === 'number' ? +v.toFixed(4) : typeof v === 'object' && v ? JSON.stringify(v) : v)
+const table = (rows, cols = Object.keys(rows[0] || {})) => rows.length
+  ? `<table><tr>${cols.map(c => `<th>${esc(c)}`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td>${cell(r[c])}`).join('')}</tr>`).join('')}</table>`
+  : '<p>No data yet.</p>'
+const form = (id, label, sample) =>
+  `<h3>${label}</h3><textarea id="${id}">${esc(JSON.stringify(sample, null, 1))}</textarea><button data-form="${id}">Submit</button>`
+const value = id => JSON.parse($(id).value)
+
+const views = {
+  async Dashboard() {
+    const s = await api('/stats')
+    return `<h3>Last 24 hours</h3>${table([s.summary])}<h3>By team</h3>${table(s.teams)}<h3>A/B</h3>${table(s.variants)}<h3>Shadow comparison</h3>${table(s.shadow)}`
+  },
+  async Teams() {
+    return table(await api('/teams'))
+      + form('team', 'Create team', {name: 'support', policy: 'cheapest', rpm: 60, budget_inr: 500, token_budget: null, blocked_topics: [], routes: {refund: 'quality'}})
+      + form('edit', 'Update team', {id: 1, cache_threshold: 0.95, cache_ttl: 3600, shadow: null, ab: null})
+      + form('key', 'New key', {team_id: 1}) + form('revoke', 'Revoke key', {key_id: 0})
+  },
+  async Prompts() {
+    return table(await api('/prompts'))
+      + form('prompt', 'New version', {name: 'support', template: 'You support {{city}} customers.'})
+      + form('promote', 'Promote', {name: 'support', version: 1})
+  },
+  async Evals() {
+    const runs = await api('/runs')
+    return runs.map(r => `<h3>${esc(r.config.prompt)} on ${esc(r.config.dataset)}: ${esc(r.status)}</h3>${table(r.results)}`).join('')
+      + form('dataset', 'Save dataset', {name: 'sentiment', cases: [{input: 'Food was cold', expected: 'negative', variables: {}}]})
+      + form('run', 'Start run', {dataset: 'sentiment', prompt: 'sentiment', versions: [1, 2], models: ['openai/gpt-oss-20b', 'gemini-3.5-flash-lite']})
+  },
+  async Traces() {
+    return table(await api('/traces'), ['ts', 'route', 'provider', 'model', 'status', 'prompt_tokens', 'completion_tokens', 'cost_inr', 'latency_ms', 'cache_hit', 'fallback', 'request', 'response'])
+  },
+  async Agent() {
+    return form('agent', 'Refund agent', {customer_id: 'cust-1', message: 'My order TOM-1001 arrived spoiled, please refund it'})
+  }
+}
+
+const actions = {
+  team: v => api('/teams', 'POST', v),
+  edit: ({id, ...v}) => api('/teams/' + id, 'PATCH', v),
+  key: v => api(`/teams/${v.team_id}/keys`, 'POST'),
+  revoke: v => api('/keys/' + v.key_id, 'DELETE'),
+  prompt: v => api('/prompts', 'POST', v),
+  promote: v => api(`/prompts/${encodeURIComponent(v.name)}/promote`, 'POST', v),
+  dataset: v => api('/datasets', 'POST', v),
+  run: v => api('/runs', 'POST', v),
+  agent: v => api('/agent/chat', 'POST', v)
+}
+
+let current = 'Dashboard'
+async function show(name) {
+  current = name
+  try { $('main').innerHTML = await views[name]() } catch (e) { $('main').innerHTML = `<pre>${esc(e.message)}</pre>` }
+}
+
+$('main').onclick = async e => {
+  const id = e.target.dataset.form
+  if (!id) return
+  e.target.disabled = true
+  let out
+  try { out = await actions[id](value(id)) } catch (error) { out = {error: error.message} }
+  if (id !== 'agent') await show(current)
+  $('main').insertAdjacentHTML('afterbegin', `<pre>${esc(JSON.stringify(out, null, 2))}</pre>`)
+  e.target.disabled = false
+}
+
+for (const name of Object.keys(views)) {
+  const button = document.createElement('button')
+  button.textContent = name
+  button.onclick = () => show(name)
+  $('nav').append(button)
+}
+show(current)
+</script>

@@ -10,7 +10,7 @@ flowchart LR
     Gateway --> Providers[Groq / Gemini / OpenAI]
     Gateway --> Redis[(Redis)]
     Gateway --> Postgres[(Postgres + pgvector)]
-    Control[Control plane] --> Postgres
+    Control[Control plane, UI, MCP] --> Postgres
 ```
 
 ## Request pipeline
@@ -103,6 +103,10 @@ Evaluation runs compare prompt versions across models and record accuracy, laten
 ## Refund agent
 
 `tomato/agent.py` calls models only through the gateway. Its tools list and read the customer's orders and issue refunds. The refund policy is enforced in SQL: delivered, within 7 days, at most ₹2000 and not already refunded.
+
+## Admin UI and MCP
+
+The UI is a single page served at `/` that uses the admin API. The MCP server at `POST /mcp` exposes `spend_by_team`, `platform_stats` behind the admin token.
 
 ## Trade-offs
 

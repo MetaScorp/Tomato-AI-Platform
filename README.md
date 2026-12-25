@@ -12,15 +12,13 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 - A/B routing and shadow traffic
 - Versioned prompts and model evaluations
 - Refund-resolution agent built on the gateway
-
-## Status
-
-The API routes are implemented; the application entry point is not yet added.
+- Admin UI and MCP server
 
 ## Project structure
 
 | Path | Contents |
 | --- | --- |
+| `app.py` | Single-process application |
 | `tomato/config.py` | Environment configuration and model catalog |
 | `tomato/db.py` | PostgreSQL and Redis clients |
 | `tomato/schema.sql` | Database schema and demo orders |
@@ -35,6 +33,8 @@ The API routes are implemented; the application entry point is not yet added.
 | `tomato/control.py` | Admin API |
 | `tomato/evals.py` | Evaluation runner |
 | `tomato/agent.py` | Refund agent |
+| `tomato/mcp.py` | MCP server |
+| `tomato/static/` | Admin UI |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 
@@ -44,9 +44,33 @@ Design details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Requires Python 3.13, PostgreSQL with pgvector, Redis and at least one provider API key.
 
+### Local
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt pytest
+
+docker run -d --name tomato-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres pgvector/pgvector:pg16
+docker run -d --name tomato-redis -p 6379:6379 redis:7-alpine
+
 cp .env.example .env
 ```
+
+Set these values in `.env`, plus `OPENAI_API_KEY` if you use OpenAI:
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres
+REDIS_URL=redis://127.0.0.1:6379/0
+ADMIN_TOKEN=local-admin
+GROQ_API_KEY=your-groq-key
+GEMINI_API_KEY=your-gemini-key
+GATEWAY_URL=http://localhost:8000
+```
+
+```bash
+set -a; source .env; set +a
+uvicorn app:app --port 8000
+```
+
+The Admin UI is at http://localhost:8000 and the API reference at http://localhost:8000/docs.
