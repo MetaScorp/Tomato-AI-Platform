@@ -33,10 +33,10 @@ DEFAULT_MODELS = [
 
 PROVIDERS = {
     name: {**p, "key": os.getenv(p.get("key_env", ""), p.get("key", ""))}
-    for name, p in json.loads(os.getenv("PROVIDERS", "null") or json.dumps(DEFAULT_PROVIDERS)).items()
+    for name, p in json.loads(os.getenv("PROVIDERS") or json.dumps(DEFAULT_PROVIDERS)).items()
 }
 PROVIDERS = {name: p for name, p in PROVIDERS.items() if p["key"]}
-MODELS = [m for m in json.loads(os.getenv("MODELS", "null") or json.dumps(DEFAULT_MODELS)) if m["provider"] in PROVIDERS]
+MODELS = [m for m in json.loads(os.getenv("MODELS") or json.dumps(DEFAULT_MODELS)) if m["provider"] in PROVIDERS]
 
 EMBED_PROVIDER = os.getenv("EMBED_PROVIDER", "gemini")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-2")

@@ -185,3 +185,7 @@ Added a load test for 50 concurrent streams that reports gateway overhead withou
 ## 2026-12-25: Handle invalid JSON schemas without a server error
 
 An invalid JSON schema in a request now produces a validation error instead of a server error.
+
+## 2026-12-25: Fix startup crash when PROVIDERS and MODELS are unset
+
+Empty `PROVIDERS` or `MODELS` variables now fall back to the defaults instead of crashing at startup.
