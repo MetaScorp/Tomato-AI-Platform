@@ -39,6 +39,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | `tomato/worker.py` | Background worker |
 | `tomato/seed.py` | Demo data and agent key |
 | `tests/` | pytest suite with mock providers |
+| `loadtest/` | Load test and recorded results |
 | `docker-compose.yml` | Local multi-service setup |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
@@ -108,4 +109,10 @@ The pytest suite starts the application against mock providers. It needs Postgre
 
 ```bash
 python -m pytest
+```
+
+Load test (results in `loadtest/results.txt`):
+
+```bash
+ADMIN_TOKEN=local-admin python loadtest/run.py 1000
 ```

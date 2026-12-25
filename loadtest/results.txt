@@ -1,0 +1,6 @@
+python loadtest/run.py 1000
+2 vCPU shared by gateway (2 workers), worker, mock provider (300 ms), Postgres, Redis and load generator
+50 concurrent streams, gateway overhead excluding provider time, target p95 < 50 ms (not met on this machine)
+
+semantic cache on:  p50 25.5 ms, p95 113.3 ms
+semantic cache off: p50  7.8 ms, p95  91.3 ms

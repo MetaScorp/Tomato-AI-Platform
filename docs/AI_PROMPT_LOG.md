@@ -243,3 +243,18 @@ Review the test coverage across Tomato's gateway, provider integrations, authent
 </details>
 
 **Outcome:** Integration tests against mock providers.
+
+## 2026-12-25: Add load test for concurrent streams with results
+
+### PR-17: Load testing
+
+**Files:** `loadtest/`
+
+<details>
+<summary>Prompt</summary>
+
+Benchmark Tomato's gateway performance separately from external LLM response times. Run 50 concurrent streaming requests using mock providers with fixed and variable latency. Measure throughput, success and failure counts, time to first token, total latency, p50/p95 latency, gateway overhead, and CPU/memory usage. Run benchmarks multiple times and provide both machine-readable results and a simple summary.
+
+</details>
+
+**Outcome:** Concurrent streaming load test measuring overhead apart from provider latency. The first results were above the target.

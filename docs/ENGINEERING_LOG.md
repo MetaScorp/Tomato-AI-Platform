@@ -177,3 +177,7 @@ Phone numbers written as two groups of five digits, separated by a space or hyph
 ## 2026-12-25: Reduce gateway overhead on the hot path
 
 Reduced gateway overhead: latency averaging and breaker reset run in one Redis pipeline, caching is skipped when the TTL is zero, embedding time is excluded from the overhead figure, the database pool and HTTP keep-alive limits were raised, and `uvicorn[standard]` and `hiredis` were added.
+
+## 2026-12-25: Add load test for concurrent streams with results
+
+Added a load test for 50 concurrent streams that reports gateway overhead without provider time. On a 2 vCPU machine with a 300 ms mock provider, p95 was 113.3 ms with the cache on and 91.3 ms with it off, above the 50 ms target.
