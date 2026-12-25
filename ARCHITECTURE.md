@@ -19,13 +19,13 @@ flowchart LR
 `POST /v1/chat/completions` is handled by `tomato/gateway.py`:
 
 1. Resolve the team from the Bearer key.
-2. Check the per-key rate limit and the team's monthly budgets.
-3. Apply a registry prompt, if one is referenced, and redact personal data.
+2. Apply a registry prompt, if one is referenced, and redact personal data.
+3. Admit the request against the rate limit and budgets in one Redis script, reserving its estimated cost.
 4. Check the team's blocked topics.
 5. Look up the semantic cache.
 6. Route to a provider by policy, with retries, circuit breaker and fallback.
 7. Validate structured output, with one repair retry.
-8. Charge usage and queue the trace.
+8. Charge actual usage, release the reservation and queue the trace.
 
 A/B routing and shadow traffic are per-team settings. The A/B split chooses the model when the request does not name a configured one. Shadow calls run after the response and are stored as separate traces.
 
@@ -33,7 +33,7 @@ A/B routing and shadow traffic are per-team settings. The A/B split chooses the 
 
 **PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
 
-**Redis** holds circuit breaker state and model latency averages, rate-limit windows and monthly usage counters, the trace stream and the evaluation job stream.
+**Redis** holds circuit breaker state and model latency averages, rate-limit windows and monthly usage counters, budget reservations, the trace stream and the evaluation job stream.
 
 ## Data model
 
@@ -55,7 +55,7 @@ erDiagram
 | `datasets` | name, cases | Evaluation cases as JSON |
 | `runs` | id, config, status, results | Evaluation runs; the dataset is named in `config` |
 | `cache` | team_id, context, embedding (768), response, expires_at | Indexed on (team_id, context) |
-| `traces` | id, ts, team_id, provider, model, status, tokens, cost_inr, latency_ms, attempts, shadow_of, request, response | Indexed on ts |
+| `traces` | id, ts, team_id, provider, model, status, tokens, cost_inr, latency_ms, attempts, shadow_of, session, decision, request, response | Indexed on ts |
 | `orders` | id, customer_id, item, amount, status, delivered_at, refunded | Demo data for the refund agent |
 
 Only `keys.team_id` is enforced as a foreign key; the other relationships are by value.
@@ -64,8 +64,10 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 | --- | --- |
 | `latency` | average latency per model |
 | `breaker:failures:*`, `breaker:open:*` | circuit breaker state |
+| `breaker:probe:*` | half-open probe |
 | `rpm:<key>` | request window per key |
 | `usage:<team>:<YYYY-MM>` | monthly tokens and INR |
+| `holds:<team>` | budget reservations |
 | `traces` | trace stream |
 | `evals` | evaluation job stream |
 
@@ -75,13 +77,13 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 
 ## Providers and routing
 
-`tomato/providers.py` calls each provider through its OpenAI-compatible endpoint. Policies are `cheapest`, `fastest` and `quality`. Retryable errors are retried with exponential backoff and count towards a per-provider circuit breaker. A provider can be failed for one request through the chaos set. Gemini thought signatures are kept in Gemini history and removed for other providers.
+`tomato/providers.py` calls each provider through its OpenAI-compatible endpoint. Policies are `cheapest`, `fastest` and `quality`. Retryable errors are retried with exponential backoff and count towards a per-provider circuit breaker, which admits a single probe request when half-open. A provider can be failed for one request through the chaos set. Gemini thought signatures are kept in Gemini history and removed for other providers.
 
 There is no switch to another provider once a stream has started.
 
 ## Limits and budgets
 
-Requests per minute are limited per key with a sliding window in Redis. Token and INR budgets are per team and per calendar month (UTC).
+Requests per minute are limited per key with a sliding window. Token and INR budgets are per team and per calendar month (UTC). A Lua script checks all limits and reserves the estimated cost atomically; the reservation is replaced by actual usage when the request ends.
 
 ## Guardrails
 
@@ -93,7 +95,7 @@ Entries are isolated per team and matched on the embedding of the last user mess
 
 ## Tracing
 
-Traces are queued on a Redis Stream and written to PostgreSQL in batches, keeping database writes off the request path.
+Traces are queued on a Redis Stream and written to PostgreSQL in batches, keeping database writes off the request path. Every outcome is traced, including rejected requests, with the routing decision behind it.
 
 ## Control plane
 
@@ -119,9 +121,9 @@ Docker Compose runs the gateway (port 8000), the control plane (port 8001, inclu
 | --- | --- | --- |
 | PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
 | No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
-| Budgets checked before a request, charged after | Simple accounting | Concurrent requests can overshoot a budget |
+| Estimated cost reserved at admission | Parallel requests cannot all pass a nearly spent budget | The estimate can differ from the actual cost |
 | Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |
 | Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |
 | Traces written asynchronously | No database write on the request path | Traces appear shortly after the request |
-| Structured output is buffered before streaming | The whole reply is checked first | No token-by-token delivery for these requests |
+| Structured output and topic-filtered replies are buffered before streaming | The whole reply is checked first | No token-by-token delivery for these requests |
 | Inline background processing by default | Runs without a worker process | Weaker lifecycle guarantees than a dedicated worker |

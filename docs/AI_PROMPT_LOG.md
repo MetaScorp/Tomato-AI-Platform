@@ -258,3 +258,9 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 </details>
 
 **Outcome:** Concurrent streaming load test measuring overhead apart from provider latency. The first results were above the target.
+
+## 2026-12-25: Admit requests atomically, trace every outcome and add half-open breaker probes
+
+**PR-05 (continued):** Admission moved to one atomic Redis script with cost reservation.
+
+**PR-03 (continued):** The circuit breaker gained a single half-open probe.

@@ -53,8 +53,9 @@ async def lookup(team, key):
         ORDER BY embedding <=> $3::vector LIMIT 1""",
         team["id"], *key,
     )
-    if row and row["similarity"] >= team["cache_threshold"]:
-        return row["response"]
+    similarity = row["similarity"] if row else None
+    hit = row["response"] if row and similarity >= team["cache_threshold"] else None
+    return hit, similarity
 
 
 async def store(team, key, response):

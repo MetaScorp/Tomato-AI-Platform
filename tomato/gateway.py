@@ -44,10 +44,10 @@ def as_chunks(response, include_usage):
     yield "data: [DONE]\n\n"
 
 
-async def finish(team, trace, model, usage, content):
+async def finish(team, trace, model, usage, content, hold):
     prompt, completion = tokens_of(usage)
     inr = providers.cost_inr(model, prompt, completion)
-    await limits.charge(team["id"], prompt + completion, inr)
+    await limits.charge(team["id"], prompt + completion, inr, hold)
     await traces.emit(
         **trace, status=200, provider=model["provider"], model=model["model"], prompt_tokens=prompt,
         completion_tokens=completion, cost_inr=inr, response=guard.redact(content or "")[:4000],
@@ -77,8 +77,8 @@ async def shadow(team, trace, body, content):
 async def after(team, trace, body, state):
     if state.get("content") is not None:
         await shadow(team, trace, body, state["content"])
-    if config.INLINE_WORKER:
-        await traces.drain()
+        if config.INLINE_WORKER:
+            await traces.drain()
 
 
 @router.get("/v1/models")
@@ -93,22 +93,40 @@ async def chat(
     authorization: str = Header(""),
     x_tomato_chaos: str = Header(""),
     x_tomato_route: str = Header("default"),
+    x_tomato_session: str | None = Header(None),
 ):
     started = time.perf_counter()
+    decision, hold = {}, None
+    trace = {
+        "id": uuid.uuid4().hex, "route": x_tomato_route, "session": x_tomato_session,
+        "decision": decision, "cache_hit": False, "fallback": False,
+    }
+    tracking = {"X-Tomato-Trace-Id": trace["id"]}
+    if config.INLINE_WORKER:
+        background.add_task(traces.drain)
+
+    async def reject(status, message, code, headers=None, **extra):
+        if hold:
+            await limits.release(trace["team_id"], hold)
+        elapsed = (time.perf_counter() - started) * 1000
+        await traces.emit(**{**trace, "status": status, "latency_ms": elapsed, **extra})
+        response = fail(status, message, code, {**tracking, **(headers or {})})
+        response.background = background
+        return response
+
     team = await team_for(authorization)
     if not team:
-        return fail(401, "Invalid API key", "invalid_api_key")
-    if not await limits.allow_request(team["key_id"], team["rpm"]):
-        return fail(429, f"Rate limit of {team['rpm']} requests per minute exceeded", "rate_limit_exceeded", {"Retry-After": "60"})
-    if exhausted := await limits.over_budget(team):
-        return fail(429, exhausted, "budget_exceeded")
+        return await reject(401, "Invalid API key", "invalid_api_key")
+    trace["team_id"] = team["id"]
     try:
-        body = await request.json()
+        raw = await request.body()
+        body = json.loads(raw)
         messages = list(body["messages"])
         if spec := body.pop("prompt", None):
             prompt = await prompts.get(spec["name"], spec.get("version"))
             if not prompt:
-                return fail(404, "Prompt not found", "prompt_not_found")
+                return await reject(404, "Prompt not found", "prompt_not_found")
+            decision["prompt"] = f"{prompt['name']}@v{prompt['version']}"
             messages.insert(0, {"role": "system", "content": prompts.render(prompt["template"], spec.get("variables", {}))})
         if not messages:
             raise ValueError("messages must not be empty")
@@ -116,27 +134,27 @@ async def chat(
         redacted = clean != messages
         body["messages"] = clean
         user_text = "\n".join(guard.text_of(m) for m in clean if m["role"] == "user")
-    except (ValueError, KeyError, TypeError) as error:
-        return fail(400, f"Invalid request: {error}", "invalid_request")
+        estimate = len(raw) // 4 + int(body.get("max_completion_tokens") or body.get("max_tokens") or 256)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        return await reject(400, f"Invalid request: {error}", "invalid_request")
+    decision["pii_redacted"] = redacted
+    trace["request"] = json.dumps(clean, ensure_ascii=False)[-4000:]
 
-    stream = bool(body.get("stream"))
-    include_usage = bool((body.get("stream_options") or {}).get("include_usage"))
-    trace = {
-        "id": uuid.uuid4().hex, "team_id": team["id"], "route": x_tomato_route,
-        "request": json.dumps(clean, ensure_ascii=False)[-4000:], "cache_hit": False, "fallback": False,
-    }
-    background.add_task(after, team, trace, body, state := {})
-
-    async def reject(status, message, code, **extra):
-        elapsed = (time.perf_counter() - started) * 1000
-        await traces.emit(**{**trace, "status": status, "latency_ms": elapsed, **extra})
-        response = fail(status, message, code)
-        response.background = background
-        return response
+    price = max((providers.cost_inr(m, estimate, 0) for m in config.MODELS), default=0)
+    code, retry_after, held = await limits.admit(team, estimate, price)
+    if code == 1:
+        message = f"Rate limit of {team['rpm']} requests per minute exceeded"
+        return await reject(429, message, "rate_limit_exceeded", {"Retry-After": str(retry_after)})
+    if code:
+        limit = f"token budget of {team['token_budget']}" if code == 2 else f"budget of ₹{team['budget_inr']}"
+        return await reject(429, f"Monthly {limit} exhausted", "budget_exceeded")
+    hold = held
 
     if topic := guard.blocked_topic(user_text, team["blocked_topics"]):
         return await reject(400, f"Request blocked by topic policy: {topic}", "content_blocked")
 
+    stream = bool(body.get("stream"))
+    include_usage = bool((body.get("stream_options") or {}).get("include_usage"))
     policy = team["routes"].get(x_tomato_route, team["policy"])
     model_name = body.get("model", "auto")
     test = team["ab"]
@@ -145,33 +163,39 @@ async def chat(
         if trace["variant"] == "b":
             model_name = test["model"]
     chaos = {part.strip().removeprefix("fail-provider=") for part in x_tomato_chaos.split(",") if part.strip()}
+    state = {}
+    background.add_task(after, team, trace, body, state)
 
     skip_cache = chaos or redacted or not team["cache_ttl"]
     key, embed_ms = (None, 0) if skip_cache else await cache.prepare({**body, "model": model_name}, policy)
-    if key and (hit := await cache.lookup(team, key)):
+    hit, similarity = await cache.lookup(team, key) if key else (None, None)
+    decision.update(policy=policy, similarity=similarity, threshold=team["cache_threshold"], embed_ms=round(embed_ms, 1))
+    if hit:
         hit["usage"] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         content = hit["choices"][0]["message"].get("content")
+        await limits.release(team["id"], hold)
         await traces.emit(
             **{**trace, "cache_hit": True}, status=200, cost_inr=0, prompt_tokens=0, completion_tokens=0,
             latency_ms=(time.perf_counter() - started) * 1000, response=guard.redact(content or "")[:4000],
         )
-        headers = {"X-Tomato-Cache": "hit"}
+        headers = {**tracking, "X-Tomato-Cache": "hit"}
         if stream:
             return StreamingResponse(as_chunks(hit, include_usage), media_type="text/event-stream", headers=headers, background=background)
         return JSONResponse(hit, headers=headers, background=background)
 
     schema = guard.schema_of(body)
-    upstream_stream = stream and schema is None
+    upstream_stream = stream and schema is None and not team["blocked_topics"]
+    ordered = await providers.candidates(model_name, policy)
+    decision["candidates"] = [m["model"] for m in ordered]
     try:
-        model, result, attempts, upstream_ms = await providers.route(
-            body, await providers.candidates(model_name, policy), chaos, upstream_stream
-        )
+        model, result, attempts, upstream_ms = await providers.route(body, ordered, chaos, upstream_stream)
     except providers.ProviderError as error:
         return await reject(error.status, error.message, "provider_error", attempts=error.attempts, fallback=bool(error.attempts))
     overhead = (time.perf_counter() - started) * 1000 - upstream_ms - embed_ms
     trace.update(attempts=attempts, fallback=bool(attempts), overhead_ms=overhead)
+    decision["upstream_ms"] = round(upstream_ms, 1)
     headers = {
-        "X-Tomato-Provider": model["provider"], "X-Tomato-Model": model["model"], "X-Tomato-Cache": "miss",
+        **tracking, "X-Tomato-Provider": model["provider"], "X-Tomato-Model": model["model"], "X-Tomato-Cache": "miss",
         "X-Tomato-Fallback": str(bool(attempts)).lower(), "X-Tomato-Overhead-Ms": f"{overhead:.1f}",
     }
 
@@ -193,9 +217,9 @@ async def chat(
                 with anyio.CancelScope(shield=True):
                     await result.aclose()
                     text = "".join(content)
-                    estimate = {"prompt_tokens": len(trace["request"]) // 4, "completion_tokens": len(text) // 4}
+                    guess = {"prompt_tokens": len(trace["request"]) // 4, "completion_tokens": len(text) // 4}
                     trace["latency_ms"] = (time.perf_counter() - started) * 1000
-                    await finish(team, trace, model, usage or estimate, text)
+                    await finish(team, trace, model, usage or guess, text, hold)
                     if complete and finish_reason == "stop":
                         state["content"] = text
                         if key:
@@ -221,7 +245,11 @@ async def chat(
                     {**body, "messages": clean + repair}, await providers.candidates(model["model"], policy), chaos
                 )
             except providers.ProviderError as error:
-                return await reject(error.status, error.message, "provider_error", attempts=error.attempts)
+                prompt_tokens, completion = tokens_of(usage)
+                inr = providers.cost_inr(model, prompt_tokens, completion)
+                await limits.charge(team["id"], prompt_tokens + completion, inr)
+                return await reject(error.status, error.message, "provider_error", attempts=error.attempts,
+                                    cost_inr=inr, prompt_tokens=prompt_tokens, completion_tokens=completion)
             usage = {k: sum(tokens_of(u)[i] for u in (usage, retry.get("usage") or {})) for i, k in enumerate(("prompt_tokens", "completion_tokens"))}
             usage["total_tokens"] = sum(usage.values())
             result = {**retry, "usage": usage}
@@ -240,7 +268,7 @@ async def chat(
         message["content"] = f"This response was withheld by the topic policy: {topic}"
         key = None
     trace["latency_ms"] = (time.perf_counter() - started) * 1000
-    await finish(team, trace, model, usage, content)
+    await finish(team, trace, model, usage, content, hold)
     if result["choices"][0].get("finish_reason") == "stop":
         state["content"] = content
         if key:

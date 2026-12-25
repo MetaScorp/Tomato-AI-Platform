@@ -10,7 +10,7 @@ from .db import pool, r
 STREAM, GROUP = "traces", "writers"
 COLUMNS = (
     "id ts team_id route provider model variant status prompt_tokens completion_tokens cost_inr "
-    "latency_ms overhead_ms cache_hit fallback attempts shadow_of request response"
+    "latency_ms overhead_ms cache_hit fallback attempts shadow_of request response session decision"
 ).split()
 INSERT = (
     f"INSERT INTO traces ({','.join(COLUMNS)}) "

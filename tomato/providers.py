@@ -99,18 +99,35 @@ async def record_failure(provider):
     await r.expire(f"breaker:failures:{provider}", config.BREAKER_COOLDOWN * 4)
     if failures >= config.BREAKER_THRESHOLD:
         await r.set(f"breaker:open:{provider}", 1, ex=config.BREAKER_COOLDOWN)
+    await r.delete(f"breaker:probe:{provider}")
+
+
+async def breaker_states(names):
+    names = list(names)
+    if not names:
+        return {}
+    values = await r.mget([f"breaker:{kind}:{n}" for n in names for kind in ("open", "failures")])
+    return {
+        n: "open" if is_open else "half-open" if int(failures or 0) >= config.BREAKER_THRESHOLD else "closed"
+        for n, is_open, failures in zip(names, values[::2], values[1::2])
+    }
+
+
+async def blocked(name, state):
+    if state == "half-open":
+        return not await r.set(f"breaker:probe:{name}", 1, nx=True, ex=int(config.TIMEOUT) + 1)
+    return state == "open"
 
 
 async def route(body, models, chaos=frozenset(), stream=False):
     attempts, status, message = [], 503, "No provider available"
-    states = await r.mget([f"breaker:open:{m['provider']}" for m in models]) if models else []
-    healthy = [m for m, is_open in zip(models, states) if not is_open or m["provider"] in chaos]
-    if not any(m["provider"] not in chaos for m in healthy):
-        healthy = models
-    for model in healthy:
+    states = await breaker_states({m["provider"] for m in models})
+    forced = not any(m["provider"] not in chaos and states[m["provider"]] == "closed" for m in models)
+    for model in models:
         name = model["provider"]
-        if name in chaos:
-            attempts.append({"provider": name, "model": model["model"], "error": "chaos"})
+        if name in chaos or (not forced and await blocked(name, states[name])):
+            reason = "chaos" if name in chaos else "circuit_open"
+            attempts.append({"provider": name, "model": model["model"], "error": reason})
             continue
         for attempt in range(config.RETRIES + 1):
             started = time.perf_counter()
@@ -131,7 +148,7 @@ async def route(body, models, chaos=frozenset(), stream=False):
             elapsed = (time.perf_counter() - started) * 1000
             async with r.pipeline(transaction=False) as pipe:
                 pipe.eval(EWMA, 1, "latency", model["model"], elapsed)
-                pipe.delete(f"breaker:failures:{name}")
+                pipe.delete(f"breaker:failures:{name}", f"breaker:probe:{name}")
                 await pipe.execute()
             return model, result, attempts, elapsed
     raise ProviderError(status, message, attempts)

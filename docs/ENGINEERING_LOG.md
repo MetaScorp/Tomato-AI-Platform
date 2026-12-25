@@ -189,3 +189,21 @@ An invalid JSON schema in a request now produces a validation error instead of a
 ## 2026-12-25: Fix startup crash when PROVIDERS and MODELS are unset
 
 Empty `PROVIDERS` or `MODELS` variables now fall back to the defaults instead of crashing at startup.
+
+## 2026-12-25: Admit requests atomically, trace every outcome and add half-open breaker probes
+
+### ADR-0017: Atomic admission with cost reservation
+
+**Context.** Checking a budget and charging it separately let concurrent requests overspend.
+
+**Decision.** A Lua script checks the rate limit and budgets and reserves the estimated cost in one step. Actual usage replaces the reservation; rejected and cached requests release it; abandoned reservations expire after 120 seconds.
+
+**Consequences.** Parallel requests cannot all pass a nearly exhausted budget. The estimate can differ from the billed amount.
+
+### ADR-0018: Request headers for testing and correlation
+
+**Context.** Failure testing and multi-step agent debugging need per-request control and trace lookup.
+
+**Decision.** `X-Tomato-Chaos`, `X-Tomato-Route` and `X-Tomato-Session` on requests; `X-Tomato-Trace-Id` on responses.
+
+Every outcome is now traced, including rejections, with the decisions taken. The breaker admits one probe when half-open. Streams for teams with blocked topics are buffered so the output can be checked.

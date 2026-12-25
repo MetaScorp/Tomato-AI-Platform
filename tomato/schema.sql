@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS traces (
     request text,
     response text
 );
+ALTER TABLE traces ADD COLUMN IF NOT EXISTS session text;
+ALTER TABLE traces ADD COLUMN IF NOT EXISTS decision jsonb;
 CREATE INDEX IF NOT EXISTS traces_ts ON traces (ts);
 
 CREATE TABLE IF NOT EXISTS orders (
