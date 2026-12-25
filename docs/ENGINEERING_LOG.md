@@ -173,3 +173,7 @@ Fixed an off-by-one in the rate limiter: the request that filled the window was 
 ## 2026-12-25: Redact phone numbers written with a space or hyphen
 
 Phone numbers written as two groups of five digits, separated by a space or hyphen, are now redacted.
+
+## 2026-12-25: Reduce gateway overhead on the hot path
+
+Reduced gateway overhead: latency averaging and breaker reset run in one Redis pipeline, caching is skipped when the TTL is zero, embedding time is excluded from the overhead figure, the database pool and HTTP keep-alive limits were raised, and `uvicorn[standard]` and `hiredis` were added.

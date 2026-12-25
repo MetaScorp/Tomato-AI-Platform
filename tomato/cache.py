@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import time
 
 import httpx
 
@@ -30,7 +31,7 @@ async def embed(text):
 async def prepare(body, policy):
     messages = body["messages"]
     if body.get("tools") or body.get("n", 1) != 1 or messages[-1]["role"] != "user":
-        return None
+        return None, 0
     query = text_of(messages[-1])
     ignored = {"messages", "stream", "stream_options", "user"}
     context = {
@@ -40,8 +41,9 @@ async def prepare(body, policy):
         "literals": re.findall(r"\w*\d\w*|\b(?:not|no|never)\b|n't", query.lower()),
     }
     digest = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+    started = time.perf_counter()
     vector = await embed(query)
-    return (digest, vector) if vector else None
+    return (digest, vector) if vector else None, (time.perf_counter() - started) * 1000
 
 
 async def lookup(team, key):

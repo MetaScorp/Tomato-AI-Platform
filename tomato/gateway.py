@@ -146,7 +146,8 @@ async def chat(
             model_name = test["model"]
     chaos = {part.strip().removeprefix("fail-provider=") for part in x_tomato_chaos.split(",") if part.strip()}
 
-    key = None if chaos or redacted else await cache.prepare({**body, "model": model_name}, policy)
+    skip_cache = chaos or redacted or not team["cache_ttl"]
+    key, embed_ms = (None, 0) if skip_cache else await cache.prepare({**body, "model": model_name}, policy)
     if key and (hit := await cache.lookup(team, key)):
         hit["usage"] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         content = hit["choices"][0]["message"].get("content")
@@ -167,7 +168,7 @@ async def chat(
         )
     except providers.ProviderError as error:
         return await reject(error.status, error.message, "provider_error", attempts=error.attempts, fallback=bool(error.attempts))
-    overhead = (time.perf_counter() - started) * 1000 - upstream_ms
+    overhead = (time.perf_counter() - started) * 1000 - upstream_ms - embed_ms
     trace.update(attempts=attempts, fallback=bool(attempts), overhead_ms=overhead)
     headers = {
         "X-Tomato-Provider": model["provider"], "X-Tomato-Model": model["model"], "X-Tomato-Cache": "miss",

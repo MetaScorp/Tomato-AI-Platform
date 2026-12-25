@@ -8,8 +8,10 @@ import httpx
 from . import config
 from .db import r
 
-client = httpx.AsyncClient(timeout=config.TIMEOUT, limits=httpx.Limits(max_connections=200))
+client = httpx.AsyncClient(timeout=config.TIMEOUT, limits=httpx.Limits(max_connections=200, max_keepalive_connections=100))
 RETRYABLE = {408, 429, 500, 502, 503, 504}
+EWMA = """local old = redis.call('hget', KEYS[1], ARGV[1])
+redis.call('hset', KEYS[1], ARGV[1], old and old * 0.8 + ARGV[2] * 0.2 or ARGV[2])"""
 
 
 class ProviderError(Exception):
@@ -127,8 +129,9 @@ async def route(body, models, chaos=frozenset(), stream=False):
                     await asyncio.sleep(0.2 * 2**attempt + random.random() / 10)
                 continue
             elapsed = (time.perf_counter() - started) * 1000
-            previous = float(await r.hget("latency", model["model"]) or elapsed)
-            await r.hset("latency", model["model"], previous * 0.8 + elapsed * 0.2)
-            await r.delete(f"breaker:failures:{name}")
+            async with r.pipeline(transaction=False) as pipe:
+                pipe.eval(EWMA, 1, "latency", model["model"], elapsed)
+                pipe.delete(f"breaker:failures:{name}")
+                await pipe.execute()
             return model, result, attempts, elapsed
     raise ProviderError(status, message, attempts)

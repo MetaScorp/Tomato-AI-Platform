@@ -30,7 +30,7 @@ async def pool():
                 finally:
                     await conn.close()
                 _pool = await asyncpg.create_pool(
-                    config.DATABASE_URL, min_size=0, max_size=10, init=_codec, statement_cache_size=0
+                    config.DATABASE_URL, min_size=0, max_size=20, init=_codec, statement_cache_size=0
                 )
     return _pool
 
