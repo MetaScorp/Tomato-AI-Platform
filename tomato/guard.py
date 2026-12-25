@@ -10,9 +10,15 @@ PII = [
     ("AADHAAR", re.compile(r"(?<![\w-])\d{4}[\s-]?\d{4}[\s-]?\d{4}(?![\w-])")),
 ]
 DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+WORD = (
+    "(?:शून्य|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|zero|one|two|three|four|five|six|seven|eight|nine"
+    "|shunya|ek|do|teen|chaar|paanch|chhe|saat|aath|nau)"
+)
+SPOKEN = re.compile(rf"(?<!\w){WORD}(?:[\s,-]+{WORD}){{9,11}}(?!\w)", re.I)
 
 
 def redact(text):
+    text = SPOKEN.sub("[PHONE]", text)
     for label, pattern in PII:
         for match in reversed(list(pattern.finditer(text.translate(DIGITS)))):
             text = f"{text[:match.start()]}[{label}]{text[match.end():]}"

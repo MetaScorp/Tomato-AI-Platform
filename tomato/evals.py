@@ -1,4 +1,5 @@
 import asyncio
+import re
 import statistics
 import time
 
@@ -8,6 +9,15 @@ from .db import execute, fetchrow
 STREAM, GROUP = "evals", "runners"
 
 
+def matches(case, answer):
+    expected, answer = case["expected"].strip().lower(), answer.strip().lower()
+    mode = case.get("match", "word")
+    if mode == "exact":
+        return answer.strip(" .!\"'") == expected
+    pattern = expected if mode == "regex" else rf"(?<!\w){re.escape(expected)}(?!\w)"
+    return bool(re.search(pattern, answer))
+
+
 async def run_case(model, template, case, limit):
     async with limit:
         started = time.perf_counter()
@@ -15,14 +25,14 @@ async def run_case(model, template, case, limit):
             system = prompts.render(template, case.get("variables", {}))
             messages = [{"role": "system", "content": system}, {"role": "user", "content": case["input"]}]
             _, response, _, _ = await providers.route({"messages": messages, "temperature": 0}, [model])
-        except (providers.ProviderError, ValueError, KeyError) as error:
+        except (providers.ProviderError, ValueError, KeyError, re.error) as error:
             return {"correct": False, "error": str(error)[:200], "latency": None, "cost": 0}
         answer = response["choices"][0]["message"].get("content") or ""
         usage = response.get("usage") or {}
         prompt = usage.get("prompt_tokens", 0)
         completion = (usage.get("total_tokens") or prompt) - prompt
         return {
-            "correct": case["expected"].strip().lower() in answer.lower(),
+            "correct": matches(case, answer),
             "latency": (time.perf_counter() - started) * 1000,
             "cost": providers.cost_inr(model, prompt, completion),
         }

@@ -264,3 +264,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 **PR-05 (continued):** Admission moved to one atomic Redis script with cost reservation.
 
 **PR-03 (continued):** The circuit breaker gained a single half-open probe.
+
+## 2026-12-25: Redact spoken phone numbers and add eval match modes
+
+**PR-06 (continued):** Added redaction of spelled-out phone numbers.

@@ -87,7 +87,7 @@ Requests per minute are limited per key with a sliding window. Token and INR bud
 
 ## Guardrails
 
-`tomato/guard.py` redacts email addresses, PAN, Indian phone numbers and Aadhaar numbers, including numbers written in Devanagari digits. Blocked topics are matched as whole words. Structured output is validated against the requested JSON schema.
+`tomato/guard.py` redacts email addresses, PAN, Indian phone numbers and Aadhaar numbers, including numbers written in Devanagari digits and phone numbers spelled out in English or Hindi. Blocked topics are matched as whole words. Structured output is validated against the requested JSON schema.
 
 ## Semantic cache
 

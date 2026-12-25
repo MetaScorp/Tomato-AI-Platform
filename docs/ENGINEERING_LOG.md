@@ -207,3 +207,7 @@ Empty `PROVIDERS` or `MODELS` variables now fall back to the defaults instead of
 **Decision.** `X-Tomato-Chaos`, `X-Tomato-Route` and `X-Tomato-Session` on requests; `X-Tomato-Trace-Id` on responses.
 
 Every outcome is now traced, including rejections, with the decisions taken. The breaker admits one probe when half-open. Streams for teams with blocked topics are buffered so the output can be checked.
+
+## 2026-12-25: Redact spoken phone numbers and add eval match modes
+
+Phone numbers spelled out in English or Hindi words are redacted. Evaluation cases can use `word` (default), `exact` or `regex` matching.
