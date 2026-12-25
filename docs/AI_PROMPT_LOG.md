@@ -145,3 +145,18 @@ Review and improve the streaming request flow in Tomato's gateway. Check SSE for
 </details>
 
 **Outcome:** SSE relay that records usage even when the client disconnects.
+
+## 2026-12-25: Add control plane API, prompt registry, evals and test hooks
+
+### PR-11: Prompt registry and evaluations
+
+**Files:** `tomato/control.py`, `tomato/evals.py`
+
+<details>
+<summary>Prompt</summary>
+
+Build prompt version management and an evaluation system for Tomato. Support immutable numbered prompt versions, variable validation, team ownership, and explicit production promotion. Add an evaluation framework to compare different prompt versions across at least two models. Track accuracy, latency, INR cost, individual results, and aggregate reports. Run evaluations in the background and route model requests through Tomato's gateway.
+
+</details>
+
+**Outcome:** Numbered prompt versions with promotion, and background runs comparing versions across models.

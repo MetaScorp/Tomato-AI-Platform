@@ -10,6 +10,7 @@ flowchart LR
     Gateway --> Providers[Groq / Gemini / OpenAI]
     Gateway --> Redis[(Redis)]
     Gateway --> Postgres[(Postgres + pgvector)]
+    Control[Control plane] --> Postgres
 ```
 
 ## Request pipeline
@@ -31,7 +32,7 @@ A/B routing and shadow traffic are per-team settings. The A/B split chooses the 
 
 **PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
 
-**Redis** holds circuit breaker state and model latency averages, rate-limit windows and monthly usage counters and the trace stream.
+**Redis** holds circuit breaker state and model latency averages, rate-limit windows and monthly usage counters, the trace stream and the evaluation job stream.
 
 ## Data model
 
@@ -65,6 +66,7 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 | `rpm:<key>` | request window per key |
 | `usage:<team>:<YYYY-MM>` | monthly tokens and INR |
 | `traces` | trace stream |
+| `evals` | evaluation job stream |
 
 ## Configuration
 
@@ -91,6 +93,12 @@ Entries are isolated per team and matched on the embedding of the last user mess
 ## Tracing
 
 Traces are queued on a Redis Stream and written to PostgreSQL in batches, keeping database writes off the request path.
+
+## Control plane
+
+`tomato/control.py` serves the admin API under `/api`: teams, keys, prompts, datasets, evaluation runs, statistics and traces. All of it requires the admin token. The hooks under `/api/eval` are mounted only when `EVAL_HOOKS=1` and require the same token.
+
+Evaluation runs compare prompt versions across models and record accuracy, latency and INR cost.
 
 ## Trade-offs
 

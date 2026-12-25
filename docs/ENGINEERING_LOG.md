@@ -95,3 +95,15 @@ A request with no messages is rejected with a 400 error.
 ## 2026-12-25: Simplify candidate ordering and tidy upstream error statuses
 
 Candidate ordering is now a single sort: policy order with the requested model first. Upstream errors are reported as 400, 422, 429 or 504 where those apply, and 502 otherwise. Fixed a duplicate `status` argument when a rejected request was traced.
+
+## 2026-12-25: Add control plane API, prompt registry, evals and test hooks
+
+### ADR-0010: Immutable prompt versions and background evaluations
+
+**Context.** Prompt edits change behaviour without a code deployment and need to be compared.
+
+**Decision.** Numbered prompt versions with explicit promotion. Evaluation runs score versions across models for accuracy, latency and INR cost, in the background.
+
+**Consequences.** Result quality depends on the dataset and scoring method.
+
+The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1` and require the admin token.

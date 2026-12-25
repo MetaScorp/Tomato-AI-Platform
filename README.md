@@ -10,6 +10,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 - Per-team semantic cache on pgvector
 - Request tracing through Redis Streams
 - A/B routing and shadow traffic
+- Versioned prompts and model evaluations
 
 ## Status
 
@@ -30,6 +31,8 @@ The API routes are implemented; the application entry point is not yet added.
 | `tomato/gateway.py` | OpenAI-compatible API |
 | `tomato/auth.py` | API keys and admin token |
 | `tomato/prompts.py` | Prompt registry lookup and rendering |
+| `tomato/control.py` | Admin API |
+| `tomato/evals.py` | Evaluation runner |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 
