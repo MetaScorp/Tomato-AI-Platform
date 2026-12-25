@@ -117,3 +117,31 @@ Build an asynchronous request tracing system for Tomato using Redis Streams and 
 </details>
 
 **Outcome:** Redis Stream for trace events with batched inserts into PostgreSQL.
+
+## 2026-12-25: Add OpenAI-compatible chat completions gateway
+
+### PR-09: Team authentication and API keys
+
+**Files:** `tomato/auth.py`
+
+<details>
+<summary>Prompt</summary>
+
+Implement team-based authentication for Tomato's OpenAI-compatible API gateway. Generate secure API keys, show them only once during creation, and store only their SHA-256 hashes. Validate incoming Bearer tokens, associate each key with its team, and support key revocation. Prevent team API keys from accessing admin endpoints. Derive team identity only from validated credentials and handle authentication errors without exposing secrets. Include authentication middleware and tests for invalid, revoked, and unauthorized keys.
+
+</details>
+
+**Outcome:** Hashed API keys, Bearer authentication, revocation and a separate admin token.
+
+### PR-10: Streaming and token accounting
+
+**Files:** `tomato/gateway.py`
+
+<details>
+<summary>Prompt</summary>
+
+Review and improve the streaming request flow in Tomato's gateway. Check SSE formatting, OpenAI streaming compatibility, error handling, client disconnects, upstream cancellation, token usage extraction, and cost calculation. Make sure trace persistence never blocks token delivery, usage is not charged twice, and actual provider usage is recorded whenever available. Handle missing usage data and make sure background tasks are not abandoned. Add tests for normal streams, provider errors, early disconnects, and missing usage metadata.
+
+</details>
+
+**Outcome:** SSE relay that records usage even when the client disconnects.

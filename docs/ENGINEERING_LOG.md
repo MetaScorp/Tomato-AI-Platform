@@ -65,3 +65,29 @@ Configuration is read from environment variables, with a default model catalog t
 **Decision.** Traces are appended to a capped stream and inserted into PostgreSQL in batches by a consumer group; unacknowledged entries are reclaimed.
 
 **Consequences.** Traces appear shortly after the request. Inserts ignore duplicates.
+
+## 2026-12-25: Add OpenAI-compatible chat completions gateway
+
+### ADR-0007: OpenAI-compatible gateway
+
+**Context.** Teams should not maintain a separate integration for each provider.
+
+**Decision.** One `/v1/chat/completions` endpoint with streaming, tool calls, registry prompts, structured output with one repair retry, per-team A/B routing and shadow traffic.
+
+**Consequences.** Existing OpenAI clients work unchanged. Provider-specific behaviour needs its own handling.
+
+A request with no messages is rejected with a 400 error.
+
+### ADR-0008: API keys stored as SHA-256 hashes
+
+**Context.** Teams share one gateway and must be isolated from each other and from admin routes.
+
+**Decision.** Random keys shown once at creation, stored as hashes, revocable. The team is derived only from the key. Admin routes use a separate token compared in constant time.
+
+### ADR-0009: Usage is charged when a stream ends, however it ends
+
+**Context.** A client can disconnect while the provider is still generating.
+
+**Decision.** The relay charges usage and writes the trace in a shielded cleanup block, estimating tokens when the provider sends none.
+
+**Consequences.** Disconnected requests still count against the budget.

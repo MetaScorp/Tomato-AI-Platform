@@ -1,6 +1,31 @@
 # Architecture
 
-Tomato is being built as a multi-tenant LLM platform that gives product teams one OpenAI-compatible API over several providers.
+Tomato is a multi-tenant LLM platform that gives product teams one OpenAI-compatible API over several providers.
+
+## Overview
+
+```mermaid
+flowchart LR
+    App[Teams] --> Gateway
+    Gateway --> Providers[Groq / Gemini / OpenAI]
+    Gateway --> Redis[(Redis)]
+    Gateway --> Postgres[(Postgres + pgvector)]
+```
+
+## Request pipeline
+
+`POST /v1/chat/completions` is handled by `tomato/gateway.py`:
+
+1. Resolve the team from the Bearer key.
+2. Check the per-key rate limit and the team's monthly budgets.
+3. Apply a registry prompt, if one is referenced, and redact personal data.
+4. Check the team's blocked topics.
+5. Look up the semantic cache.
+6. Route to a provider by policy, with retries, circuit breaker and fallback.
+7. Validate structured output, with one repair retry.
+8. Charge usage and queue the trace.
+
+A/B routing and shadow traffic are per-team settings. The A/B split chooses the model when the request does not name a configured one. Shadow calls run after the response and are stored as separate traces.
 
 ## Data stores
 
@@ -61,7 +86,7 @@ Requests per minute are limited per key with a sliding window in Redis. Token an
 
 ## Semantic cache
 
-Entries are isolated per team and matched on the embedding of the last user message. Model, parameters, earlier messages, routing policy, numbers and negations must match exactly. Similarity threshold and TTL are team settings. Requests with tools are not cached.
+Entries are isolated per team and matched on the embedding of the last user message. Model, parameters, earlier messages, routing policy, numbers and negations must match exactly. Similarity threshold and TTL are team settings. Requests with tools are not cached, nor are redacted or chaos requests.
 
 ## Tracing
 
@@ -77,3 +102,4 @@ Traces are queued on a Redis Stream and written to PostgreSQL in batches, keepin
 | Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |
 | Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |
 | Traces written asynchronously | No database write on the request path | Traces appear shortly after the request |
+| Structured output is buffered before streaming | The whole reply is checked first | No token-by-token delivery for these requests |
