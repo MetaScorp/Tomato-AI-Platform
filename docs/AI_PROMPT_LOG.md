@@ -228,3 +228,18 @@ Prepare the deployment setup for Tomato using Docker Compose and Nginx. Include 
 </details>
 
 **Outcome:** Dockerfile and Compose setup with separate gateway, control plane and worker.
+
+## 2026-12-25: Add integration tests with mock providers
+
+### PR-16: Test strategy and failure scenarios
+
+**Files:** `tests/`
+
+<details>
+<summary>Prompt</summary>
+
+Review the test coverage across Tomato's gateway, provider integrations, authentication, budgets, caching, guardrails, background workers, and refund agent. Cover normal requests, provider failures, invalid inputs, security checks, and concurrent requests. Keep unit, integration, and end-to-end tests separate. Use mock providers and predictable test data instead of real external services. Avoid flaky assertions and clearly report any important test gaps that remain.
+
+</details>
+
+**Outcome:** Integration tests against mock providers.

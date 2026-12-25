@@ -1,0 +1,108 @@
+import json
+import uuid
+
+from tests.conftest import ADMIN
+
+
+def ask(api, headers, text=None, **extra):
+    body = {"model": "auto", "messages": [{"role": "user", "content": text or f"hello {uuid.uuid4().hex}"}], **extra}
+    return api.post("/v1/chat/completions", json=body, headers=headers)
+
+
+def test_completion_routes_by_policy(api, team):
+    response = ask(api, team())
+    assert response.status_code == 200
+    assert response.headers["x-tomato-provider"] == "alpha"
+    assert response.json()["usage"]["total_tokens"] == 15
+
+
+def test_streaming_and_tool_calls(api, team):
+    tools = [{"type": "function", "function": {"name": "issue_refund", "parameters": {"type": "object"}}}]
+    response = ask(api, team(), "refund TOM-1", stream=True, tools=tools)
+    lines = [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
+    assert lines[-1] == "[DONE]"
+    chunks = [json.loads(line) for line in lines[:-1]]
+    assert all(chunk["choices"] for chunk in chunks)
+    assert chunks[0]["choices"][0]["delta"]["tool_calls"][0]["function"]["name"] == "issue_refund"
+
+
+def test_chaos_and_429_fall_back(api, team):
+    headers = team()
+    chaos = ask(api, {**headers, "X-Tomato-Chaos": "fail-provider=alpha"})
+    assert (chaos.status_code, chaos.headers["x-tomato-provider"]) == (200, "beta")
+    limited = ask(api, headers, f"break-alpha {uuid.uuid4().hex}")
+    assert (limited.status_code, limited.headers["x-tomato-fallback"]) == (200, "true")
+
+
+def test_rate_limit(api, team):
+    headers = team(rpm=2)
+    assert [ask(api, headers).status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_budget(api, team):
+    headers = team(budget_inr=0.000001)
+    assert ask(api, headers).status_code == 200
+    response = ask(api, headers)
+    assert (response.status_code, response.json()["error"]["code"]) == (429, "budget_exceeded")
+
+
+def test_blocked_topic(api, team):
+    assert ask(api, team(blocked_topics=["politics"]), "Talk about politics").status_code == 400
+
+
+def test_eval_hooks_require_admin_token(api):
+    assert api.post("/api/eval/team").status_code == 401
+    assert api.get("/api/eval/providers").status_code == 401
+
+
+def test_empty_messages_are_rejected(api, team):
+    response = api.post("/v1/chat/completions", json={"model": "auto", "messages": []}, headers=team())
+    assert response.status_code == 400
+
+
+def test_pii_never_reaches_provider(api, team):
+    text = "a@b.com ABCDE1234F 2345 6789 0123 9876543210 +91 98765 43210 ९८७६५४३२१०"
+    reply = ask(api, team(), text).json()["choices"][0]["message"]["content"]
+    assert reply == "alpha: [EMAIL] [PAN] [AADHAAR] [PHONE] [PHONE] [PHONE]"
+
+
+def test_schema_repair(api, team):
+    schema = {"type": "object", "required": ["ok"]}
+    response = ask(api, team(), "give json", response_format={"type": "json_schema", "json_schema": {"name": "x", "schema": schema}})
+    assert json.loads(response.json()["choices"][0]["message"]["content"]) == {"ok": True}
+    assert response.json()["usage"]["total_tokens"] == 30
+
+
+def test_semantic_cache_is_isolated(api, team):
+    first, second = team(), team()
+    text = f"where is my order {uuid.uuid4().hex}"
+    assert ask(api, first, text).headers["x-tomato-cache"] == "miss"
+    assert ask(api, first, text).headers["x-tomato-cache"] == "hit"
+    assert ask(api, second, text).headers["x-tomato-cache"] == "miss"
+
+
+def test_prompt_promotion_and_eval(api, team):
+    name = uuid.uuid4().hex
+    for template in ("v1 {{city}}", "v2 {{city}}"):
+        api.post("/api/prompts", json={"name": name, "template": template}, headers=ADMIN)
+    api.post(f"/api/prompts/{name}/promote", json={"version": 2}, headers=ADMIN)
+    assert ask(api, team(), prompt={"name": name, "variables": {"city": "Pune"}}).status_code == 200
+    api.post("/api/datasets", json={"name": name, "cases": [{"input": "hi", "expected": "hi", "variables": {"city": "x"}}]}, headers=ADMIN)
+    run = {"dataset": name, "prompt": name, "versions": [1, 2], "models": ["alpha-small", "beta-large"]}
+    run_id = api.post("/api/runs", json=run, headers=ADMIN).json()["id"]
+    record = next(r for r in api.get("/api/runs", headers=ADMIN).json() if r["id"] == run_id)
+    for _ in range(50):
+        if record["status"] == "done":
+            break
+        record = next(r for r in api.get("/api/runs", headers=ADMIN).json() if r["id"] == run_id)
+    assert [r["accuracy"] for r in record["results"]] == [1, 1, 1, 1]
+
+
+def test_agent_traces_and_mcp(api):
+    reply = api.post("/api/agent/chat", json={"message": "refund TOM-1002"}, headers=ADMIN)
+    assert reply.json()["steps"][0]["result"]["refunded"] is False
+    assert api.get("/api/traces?route=refund", headers=ADMIN).json()
+    assert api.get("/api/stats", headers=ADMIN).json()["summary"]["requests"] > 0
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "spend_by_team"}}
+    assert api.post("/mcp", json=call, headers=ADMIN).json()["result"]["content"]
+    assert api.get("/api/teams").status_code == 401

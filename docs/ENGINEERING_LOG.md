@@ -155,3 +155,13 @@ Added `app.py`, which mounts the gateway, control plane, agent and MCP server in
 **Decision.** `INLINE_WORKER=1` processes traces and evaluations inside the web process; Compose sets it to `0` and runs the worker.
 
 **Consequences.** Inline processing has weaker lifecycle guarantees than a dedicated worker.
+
+## 2026-12-25: Add integration tests with mock providers
+
+### ADR-0016: Tests against mock providers
+
+**Context.** Live APIs cost money and are not deterministic.
+
+**Decision.** pytest starts the application with a mock provider server and covers routing, streaming, fallback, limits, budgets, redaction, schema repair, cache isolation, evaluations, agent, MCP, empty requests and hook authorization.
+
+**Consequences.** Behaviour against real providers is checked separately.

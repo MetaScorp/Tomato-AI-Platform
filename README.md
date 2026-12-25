@@ -38,6 +38,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | `tomato/static/` | Admin UI |
 | `tomato/worker.py` | Background worker |
 | `tomato/seed.py` | Demo data and agent key |
+| `tests/` | pytest suite with mock providers |
 | `docker-compose.yml` | Local multi-service setup |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
@@ -100,3 +101,11 @@ docker compose run --rm control python -m tomato.seed
 Add the printed `AGENT_API_KEY` to `.env` and run `docker compose up -d` again.
 
 The gateway listens on port 8000 and the control plane with the Admin UI on port 8001.
+
+## Tests
+
+The pytest suite starts the application against mock providers. It needs PostgreSQL and Redis (`DATABASE_URL`, `REDIS_URL`) and uses ports 8765 and 8766.
+
+```bash
+python -m pytest
+```
