@@ -55,3 +55,13 @@ Configuration is read from environment variables, with a default model catalog t
 **Decision.** pgvector lookup scoped to the team. Parameters, earlier messages, policy, numbers and negations must match exactly; requests with tools are skipped. Threshold and TTL are team settings.
 
 **Consequences.** Correctness is favoured over hit rate.
+
+## 2026-12-25: Add asynchronous trace pipeline over Redis Streams
+
+### ADR-0006: Traces written asynchronously through Redis Streams
+
+**Context.** Every request should be observable without adding a database write to its latency.
+
+**Decision.** Traces are appended to a capped stream and inserted into PostgreSQL in batches by a consumer group; unacknowledged entries are reclaimed.
+
+**Consequences.** Traces appear shortly after the request. Inserts ignore duplicates.

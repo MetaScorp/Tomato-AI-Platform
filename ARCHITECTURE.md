@@ -6,7 +6,7 @@ Tomato is being built as a multi-tenant LLM platform that gives product teams on
 
 **PostgreSQL** (`tomato/schema.sql`, applied when the connection pool is first created) holds teams, keys, prompts, evaluation datasets and runs, traces, the semantic cache and the demo orders. pgvector provides the similarity search.
 
-**Redis** holds circuit breaker state and model latency averages and rate-limit windows and monthly usage counters.
+**Redis** holds circuit breaker state and model latency averages, rate-limit windows and monthly usage counters and the trace stream.
 
 ## Data model
 
@@ -39,6 +39,7 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 | `breaker:failures:*`, `breaker:open:*` | circuit breaker state |
 | `rpm:<key>` | request window per key |
 | `usage:<team>:<YYYY-MM>` | monthly tokens and INR |
+| `traces` | trace stream |
 
 ## Configuration
 
@@ -62,6 +63,10 @@ Requests per minute are limited per key with a sliding window in Redis. Token an
 
 Entries are isolated per team and matched on the embedding of the last user message. Model, parameters, earlier messages, routing policy, numbers and negations must match exactly. Similarity threshold and TTL are team settings. Requests with tools are not cached.
 
+## Tracing
+
+Traces are queued on a Redis Stream and written to PostgreSQL in batches, keeping database writes off the request path.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
@@ -71,3 +76,4 @@ Entries are isolated per team and matched on the embedding of the last user mess
 | Budgets checked before a request, charged after | Simple accounting | Concurrent requests can overshoot a budget |
 | Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |
 | Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |
+| Traces written asynchronously | No database write on the request path | Traces appear shortly after the request |

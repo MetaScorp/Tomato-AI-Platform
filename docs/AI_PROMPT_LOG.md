@@ -102,3 +102,18 @@ Add semantic caching to Tomato using PostgreSQL and pgvector. Support configurab
 </details>
 
 **Outcome:** Per-team embedding cache with exact matching on context and parameters, threshold and TTL.
+
+## 2026-12-25: Add asynchronous trace pipeline over Redis Streams
+
+### PR-08: Tracing and observability
+
+**Files:** `tomato/traces.py`
+
+<details>
+<summary>Prompt</summary>
+
+Build an asynchronous request tracing system for Tomato using Redis Streams and PostgreSQL. Capture request IDs, team and key references, provider/model details, routing policy, token usage, estimated and actual INR cost, latency, cache status, fallback details, errors, and request outcomes. Publish traces without delaying API responses. Use background workers to handle persistence, retries, duplicate events, restarts, and dead-lettering. Make sure unredacted PII is never stored and support trace lookup and aggregated usage metrics.
+
+</details>
+
+**Outcome:** Redis Stream for trace events with batched inserts into PostgreSQL.
