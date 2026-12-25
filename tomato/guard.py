@@ -1,7 +1,7 @@
 import json
 import re
 
-from jsonschema import ValidationError, validate
+from jsonschema import SchemaError, ValidationError, validate
 
 PII = [
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
@@ -59,4 +59,6 @@ def schema_error(content, schema):
         return text, f"Invalid JSON: {error}"
     except ValidationError as error:
         return text, error.message
+    except SchemaError as error:
+        return text, f"Invalid schema: {error.message}"
     return text, None

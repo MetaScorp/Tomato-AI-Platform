@@ -181,3 +181,7 @@ Reduced gateway overhead: latency averaging and breaker reset run in one Redis p
 ## 2026-12-25: Add load test for concurrent streams with results
 
 Added a load test for 50 concurrent streams that reports gateway overhead without provider time. On a 2 vCPU machine with a 300 ms mock provider, p95 was 113.3 ms with the cache on and 91.3 ms with it off, above the 50 ms target.
+
+## 2026-12-25: Handle invalid JSON schemas without a server error
+
+An invalid JSON schema in a request now produces a validation error instead of a server error.
