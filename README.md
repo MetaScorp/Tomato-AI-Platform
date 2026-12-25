@@ -11,6 +11,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 - Request tracing through Redis Streams
 - A/B routing and shadow traffic
 - Versioned prompts and model evaluations
+- Refund-resolution agent built on the gateway
 
 ## Status
 
@@ -33,6 +34,7 @@ The API routes are implemented; the application entry point is not yet added.
 | `tomato/prompts.py` | Prompt registry lookup and rendering |
 | `tomato/control.py` | Admin API |
 | `tomato/evals.py` | Evaluation runner |
+| `tomato/agent.py` | Refund agent |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 

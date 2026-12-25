@@ -160,3 +160,18 @@ Build prompt version management and an evaluation system for Tomato. Support imm
 </details>
 
 **Outcome:** Numbered prompt versions with promotion, and background runs comparing versions across models.
+
+## 2026-12-25: Add refund resolution agent running through the gateway
+
+### PR-12: Refund agent
+
+**Files:** `tomato/agent.py`
+
+<details>
+<summary>Prompt</summary>
+
+Build a reference refund-resolution agent using Tomato's OpenAI-compatible gateway for all model requests. Add tools to list customer orders, retrieve order details, check refund eligibility, and initiate a mock refund. Validate tool arguments and handle missing orders, ineligible refunds, and failed tool calls. Keep business logic separate from agent orchestration and prevent duplicate refund execution. Include end-to-end tests for the complete refund flow.
+
+</details>
+
+**Outcome:** Tool-using agent over mock orders, calling models through the gateway.

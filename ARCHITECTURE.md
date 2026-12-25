@@ -6,7 +6,7 @@ Tomato is a multi-tenant LLM platform that gives product teams one OpenAI-compat
 
 ```mermaid
 flowchart LR
-    App[Teams] --> Gateway
+    App[Teams and refund agent] --> Gateway
     Gateway --> Providers[Groq / Gemini / OpenAI]
     Gateway --> Redis[(Redis)]
     Gateway --> Postgres[(Postgres + pgvector)]
@@ -99,6 +99,10 @@ Traces are queued on a Redis Stream and written to PostgreSQL in batches, keepin
 `tomato/control.py` serves the admin API under `/api`: teams, keys, prompts, datasets, evaluation runs, statistics and traces. All of it requires the admin token. The hooks under `/api/eval` are mounted only when `EVAL_HOOKS=1` and require the same token.
 
 Evaluation runs compare prompt versions across models and record accuracy, latency and INR cost.
+
+## Refund agent
+
+`tomato/agent.py` calls models only through the gateway. Its tools list and read the customer's orders and issue refunds. The refund policy is enforced in SQL: delivered, within 7 days, at most ₹2000 and not already refunded.
 
 ## Trade-offs
 

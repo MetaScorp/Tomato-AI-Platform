@@ -107,3 +107,13 @@ Candidate ordering is now a single sort: policy order with the requested model f
 **Consequences.** Result quality depends on the dataset and scoring method.
 
 The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1` and require the admin token.
+
+## 2026-12-25: Add refund resolution agent running through the gateway
+
+### ADR-0011: Refund agent built on the gateway
+
+**Context.** Teams need an example of a tool-using agent that does not bypass governance.
+
+**Decision.** Model calls go only through the gateway. Three tools over a mock orders table; refund rules and single execution are enforced by one SQL update.
+
+**Consequences.** Demonstrates routing and tracing end to end. It is not a payment integration.
