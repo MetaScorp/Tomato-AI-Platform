@@ -227,3 +227,7 @@ Added tests for parallel budget admission, rejection traces, streamed topic poli
 ## 2026-12-26: Add acceptance check that runs against any deployment
 
 Added `loadtest/acceptance.py`, which checks the main behaviours of any running deployment.
+
+## 2026-12-26: Show only the top spenders on the dashboard
+
+The dashboard spend chart shows the top eight teams.

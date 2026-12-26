@@ -43,7 +43,8 @@ const table = (rows, cols = Object.keys(rows[0] || {})) => rows.length
   ? `<table><tr>${cols.map(c => `<th>${esc(c)}`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td>${cell(r[c])}`).join('')}</tr>`).join('')}</table>`
   : '<p>No data yet.</p>'
 const chip = (text, kind = '') => `<span class="chip ${kind}">${esc(text)}</span>`
-const bars = rows => {
+const bars = all => {
+  const rows = all.slice(0, 8)
   const max = Math.max(...rows.map(r => r.spend), 1e-9)
   return rows.map(r => `<div>${esc(r.team)}: ₹${cell(r.spend)}<div class="bar" style="width:${100 * r.spend / max}%"></div></div>`).join('')
 }
