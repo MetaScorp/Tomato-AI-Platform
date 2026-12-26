@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import uuid
@@ -8,6 +9,7 @@ from redis.exceptions import ResponseError
 from .db import pool, r
 
 STREAM, GROUP = "traces", "writers"
+PENDING = set()
 COLUMNS = (
     "id ts team_id route provider model variant status prompt_tokens completion_tokens cost_inr "
     "latency_ms overhead_ms cache_hit fallback attempts shadow_of request response session decision"
@@ -21,8 +23,14 @@ INSERT = (
 async def emit(**trace):
     trace.setdefault("id", uuid.uuid4().hex)
     trace["ts"] = datetime.now(timezone.utc).isoformat()
+    task = asyncio.create_task(enqueue(json.dumps(trace)))
+    PENDING.add(task)
+    task.add_done_callback(PENDING.discard)
+
+
+async def enqueue(data):
     try:
-        await r.xadd(STREAM, {"data": json.dumps(trace)}, maxlen=100_000, approximate=True)
+        await r.xadd(STREAM, {"data": data}, maxlen=100_000, approximate=True)
     except Exception:
         logging.exception("Trace enqueue failed")
 
@@ -36,6 +44,8 @@ async def ensure_group(stream, group):
 
 
 async def drain(block=None):
+    if PENDING:
+        await asyncio.wait(PENDING)
     await ensure_group(STREAM, GROUP)
     claimed = (await r.xautoclaim(STREAM, GROUP, "writer", min_idle_time=30_000, count=100))[1]
     fresh = await r.xreadgroup(GROUP, "writer", {STREAM: ">"}, count=200, block=block)

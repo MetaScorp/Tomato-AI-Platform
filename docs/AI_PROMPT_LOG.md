@@ -276,3 +276,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-26: Fix Gemini fallback mid tool loop, redact every outbound field and fail over before the first token
 
 **PR-04 (continued):** Tool history from other providers is signed before it is sent to Gemini.
+
+## 2026-12-26: Run evals through the gateway and keep trace enqueue off the request path
+
+**PR-11 (continued):** Evaluation requests now go through the gateway.

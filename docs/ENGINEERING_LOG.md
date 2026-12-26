@@ -247,3 +247,7 @@ Three fixes:
 - Falling back to Gemini in the middle of a tool loop failed on tool calls without a thought signature; such history is now signed with a placeholder.
 - Redaction now covers every outbound text field, including tool-call arguments.
 - A stream now falls back if it fails before the first output. After that, the upstream is read to the end even if the client disconnects, so provider usage is recorded.
+
+## 2026-12-26: Run evals through the gateway and keep trace enqueue off the request path
+
+Evaluations now call the gateway with a temporary key, so they are redacted, traced and charged. Trace enqueue runs in a background task, and Redis connections have connect and read timeouts.

@@ -8,7 +8,9 @@ import redis.asyncio as redis
 from . import config
 
 SCHEMA = (Path(__file__).parent / "schema.sql").read_text()
-r = redis.from_url(config.REDIS_URL, decode_responses=True)
+r = redis.from_url(
+    config.REDIS_URL, decode_responses=True, socket_connect_timeout=2, socket_timeout=5
+)
 _pool = None
 _lock = asyncio.Lock()
 

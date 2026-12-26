@@ -3,8 +3,12 @@ import re
 import statistics
 import time
 
-from . import config, prompts, providers
+import httpx
+
+from . import config, providers
+from .auth import create_key, digest
 from .db import execute, fetchrow
+from .providers import client
 
 STREAM, GROUP = "evals", "runners"
 
@@ -18,24 +22,42 @@ def matches(case, answer):
     return bool(re.search(pattern, answer))
 
 
-async def run_case(model, template, case, limit):
+async def run_case(model, key, spec, version, case, limit):
     async with limit:
         started = time.perf_counter()
-        try:
-            system = prompts.render(template, case.get("variables", {}))
-            messages = [{"role": "system", "content": system}, {"role": "user", "content": case["input"]}]
-            _, response, _, _ = await providers.route({"messages": messages, "temperature": 0}, [model])
-        except (providers.ProviderError, ValueError, KeyError, re.error) as error:
-            return {"correct": False, "error": str(error)[:200], "latency": None, "cost": 0}
-        answer = response["choices"][0]["message"].get("content") or ""
-        usage = response.get("usage") or {}
-        prompt = usage.get("prompt_tokens", 0)
-        completion = (usage.get("total_tokens") or prompt) - prompt
-        return {
-            "correct": matches(case, answer),
-            "latency": (time.perf_counter() - started) * 1000,
-            "cost": providers.cost_inr(model, prompt, completion),
+        body = {
+            "model": model["model"], "temperature": 0,
+            "prompt": {"name": spec["prompt"], "version": version, "variables": case.get("variables", {})},
+            "messages": [{"role": "user", "content": case["input"]}],
         }
+        try:
+            response = await client.post(
+                f"{config.GATEWAY_URL}/v1/chat/completions", json=body,
+                headers={"Authorization": f"Bearer {key}", "X-Tomato-Route": "eval"},
+            )
+            response.raise_for_status()
+            if response.headers["x-tomato-model"] != model["model"]:
+                raise ValueError(f"served by {response.headers['x-tomato-model']}")
+            data = response.json()
+            answer = data["choices"][0]["message"].get("content") or ""
+            usage = data.get("usage") or {}
+            prompt = usage.get("prompt_tokens", 0)
+            completion = (usage.get("total_tokens") or prompt) - prompt
+            return {
+                "correct": matches(case, answer),
+                "latency": (time.perf_counter() - started) * 1000,
+                "cost": providers.cost_inr(model, prompt, completion),
+            }
+        except (httpx.HTTPError, ValueError, KeyError, re.error) as error:
+            return {"correct": False, "error": str(error)[:200], "latency": None, "cost": 0}
+
+
+async def runner_key():
+    team = await fetchrow(
+        """INSERT INTO teams (name, rpm, cache_ttl) VALUES ('eval-runner', 100000, 0)
+        ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id"""
+    )
+    return await create_key(team["id"])
 
 
 async def run(run_id):
@@ -43,13 +65,13 @@ async def run(run_id):
     if not record:
         return
     spec, results, limit = record["config"], [], asyncio.Semaphore(4)
+    key = await runner_key()
     try:
         cases = (await fetchrow("SELECT cases FROM datasets WHERE name = $1", spec["dataset"]))["cases"]
         for version in spec["versions"]:
-            template = (await prompts.get(spec["prompt"], version))["template"]
             for name in spec["models"]:
                 model = next(m for m in config.MODELS if m["model"] == name)
-                rows = await asyncio.gather(*(run_case(model, template, c, limit) for c in cases))
+                rows = await asyncio.gather(*(run_case(model, key, spec, version, c, limit) for c in cases))
                 latencies = [x["latency"] for x in rows if x["latency"]]
                 results.append({
                     "version": version,
@@ -64,3 +86,5 @@ async def run(run_id):
     except Exception:
         await execute("UPDATE runs SET status = 'failed' WHERE id = $1", run_id)
         raise
+    finally:
+        await execute("UPDATE keys SET revoked = true WHERE hash = $1", digest(key))
