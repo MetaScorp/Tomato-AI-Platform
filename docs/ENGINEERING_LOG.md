@@ -219,3 +219,7 @@ Added an outage drill that fails each provider in turn, a month-end spend foreca
 ## 2026-12-26: Add flight recorder and live provider status to the dashboard
 
 The dashboard shows provider breaker state, spend by team, the outage drill and a step-by-step view of each request.
+
+## 2026-12-26: Cover budget races, rejection traces, breaker and outage drill
+
+Added tests for parallel budget admission, rejection traces, streamed topic policy, spoken Hindi numbers, the circuit breaker and the outage drill.

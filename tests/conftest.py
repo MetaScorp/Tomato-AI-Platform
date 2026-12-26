@@ -24,7 +24,7 @@ def server():
     ]
     env = {
         **os.environ, "PROVIDERS": json.dumps(providers), "MODELS": json.dumps(models), "EMBED_PROVIDER": "alpha",
-        "ADMIN_TOKEN": "test-admin", "EVAL_HOOKS": "1", "GATEWAY_URL": GATEWAY, "BREAKER_THRESHOLD": "100",
+        "ADMIN_TOKEN": "test-admin", "EVAL_HOOKS": "1", "GATEWAY_URL": GATEWAY, "BREAKER_THRESHOLD": "100", "MOCK_DELAY": "0.05",
     }
     mock = serve("tests.mock_provider:app", 8766, env)
     processes = [mock]

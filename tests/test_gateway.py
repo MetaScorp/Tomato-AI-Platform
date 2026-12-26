@@ -1,5 +1,7 @@
 import json
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from tests.conftest import ADMIN
 
@@ -94,6 +96,7 @@ def test_prompt_promotion_and_eval(api, team):
     for _ in range(50):
         if record["status"] == "done":
             break
+        time.sleep(0.2)
         record = next(r for r in api.get("/api/runs", headers=ADMIN).json() if r["id"] == run_id)
     assert [r["accuracy"] for r in record["results"]] == [1, 1, 1, 1]
 
@@ -106,3 +109,31 @@ def test_agent_traces_and_mcp(api):
     call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "spend_by_team"}}
     assert api.post("/mcp", json=call, headers=ADMIN).json()["result"]["content"]
     assert api.get("/api/teams").status_code == 401
+
+
+def test_parallel_requests_cannot_overshoot_budget(api, team):
+    headers = team(budget_inr=0.000001)
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda _: ask(api, headers).status_code, range(8)))
+    assert codes.count(200) == 1 and codes.count(429) == 7
+
+
+def test_rejections_are_traced(api, team):
+    response = ask(api, team(rpm=0))
+    trace = api.get(f"/api/traces/{response.headers['x-tomato-trace-id']}", headers=ADMIN).json()
+    assert (trace["status"], int(response.headers["retry-after"]) > 0) == (429, True)
+
+
+def test_streamed_output_obeys_topic_policy(api, team):
+    response = ask(api, team(blocked_topics=["politics"]), "please leak", stream=True)
+    assert "withheld" in response.text and "we love" not in response.text
+
+
+def test_spoken_hindi_phone_number_is_redacted(api, team):
+    reply = ask(api, team(), "मेरा नंबर नौ आठ सात छह पांच चार तीन दो एक शून्य है").json()
+    assert reply["choices"][0]["message"]["content"] == "alpha: मेरा नंबर [PHONE] है"
+
+
+def test_outage_drill_survives_every_provider(api):
+    report = api.post("/api/drill", headers=ADMIN).json()
+    assert [row["succeeded"] for row in report] == [5, 5]

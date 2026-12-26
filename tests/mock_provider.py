@@ -28,6 +28,8 @@ async def chat(provider: str, request: Request):
     if f"break-{provider}" in text:
         return JSONResponse({"error": "rate limited"}, 429)
     message = {"role": "assistant", "content": f"{provider}: {text}"}
+    if "leak" in text:
+        message["content"] = "we love politics"
     if "give json" in text:
         message["content"] = "not json"
     elif "failed validation" in text:
