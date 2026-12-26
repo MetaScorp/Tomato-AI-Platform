@@ -28,6 +28,7 @@ async def main():
     async with httpx.AsyncClient(base_url=GATEWAY, timeout=60, limits=httpx.Limits(max_connections=CONCURRENCY)) as client:
         key = (await client.post(f"{CONTROL}/api/eval/team", json={"rpm": TOTAL * 2}, headers=ADMIN)).json()["api_key"]
         limit = asyncio.Semaphore(CONCURRENCY)
+        await asyncio.gather(*(one(client, key, limit) for _ in range(CONCURRENCY * 2)))
         results = await asyncio.gather(*(one(client, key, limit) for _ in range(TOTAL)))
     report = {"requests": TOTAL, "concurrency": CONCURRENCY}
     for name, values in zip(("overhead_ms", "total_ms"), zip(*results)):

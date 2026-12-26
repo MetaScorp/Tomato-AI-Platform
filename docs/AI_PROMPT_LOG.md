@@ -284,3 +284,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-26: Split agent, trace writer and eval runner into their own services
 
 **PR-15 (continued):** Added Nginx routing, the agent service and the Vercel configuration.
+
+## 2026-12-26: Warm up the load test, vary mock latency and record results
+
+**PR-17 (continued):** Added warm-up and variable mock latency, and recorded repeated runs.

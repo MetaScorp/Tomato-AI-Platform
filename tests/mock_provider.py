@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
+import random
 import re
 
 from fastapi import FastAPI, Request
@@ -9,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 app = FastAPI()
 DELAY = float(os.getenv("MOCK_DELAY", "0"))
+JITTER = float(os.getenv("MOCK_JITTER", "0"))
 
 
 @app.post("/{provider}/embeddings")
@@ -24,7 +26,7 @@ async def chat(provider: str, request: Request):
     body = await request.json()
     last = body["messages"][-1]
     text = str(last.get("content"))
-    await asyncio.sleep(DELAY)
+    await asyncio.sleep(DELAY * random.uniform(1 - JITTER, 1 + JITTER))
     if f"break-{provider}" in text:
         return JSONResponse({"error": "rate limited"}, 429)
     message = {"role": "assistant", "content": f"{provider}: {text}"}

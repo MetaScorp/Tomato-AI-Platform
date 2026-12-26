@@ -275,3 +275,14 @@ Upstream requests are spread over eight HTTP connection pools to reduce proxy ov
 ## 2026-12-26: Serialise trace drains so reads never miss an in-flight batch
 
 Trace drains are serialised with a lock, so a read cannot miss a batch that is still being written.
+
+## 2026-12-26: Warm up the load test, vary mock latency and record results
+
+The load test now warms up first and the mock provider can vary its latency. Gateway overhead over three runs each:
+
+| Provider latency | p50 | p95 |
+| --- | --- | --- |
+| 1 s ± 80% | 4.6-5.0 ms | 10-15 ms |
+| fixed 0.3 s | 17-29 ms | 44-73 ms |
+
+The 50 ms p95 target was met with varied latency, and in one of three runs with fixed latency, where all requests arrive in lockstep.
