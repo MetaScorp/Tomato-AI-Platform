@@ -215,3 +215,7 @@ Phone numbers spelled out in English or Hindi words are redacted. Evaluation cas
 ## 2026-12-26: Add outage drill, spend forecast, trace explain tool and capped test teams
 
 Added an outage drill that fails each provider in turn, a month-end spend forecast, the `explain_request` MCP tool, a session ID for agent runs and a default budget for teams created by the test hooks.
+
+## 2026-12-26: Add flight recorder and live provider status to the dashboard
+
+The dashboard shows provider breaker state, spend by team, the outage drill and a step-by-step view of each request.

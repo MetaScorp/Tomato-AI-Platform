@@ -14,6 +14,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 - Refund-resolution agent built on the gateway
 - Admin UI and MCP server
 - Outage drill and spend forecast
+- Per-request flight recorder on the dashboard
 
 ## Project structure
 
