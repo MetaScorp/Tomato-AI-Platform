@@ -288,3 +288,18 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-26: Warm up the load test, vary mock latency and record results
 
 **PR-17 (continued):** Added warm-up and variable mock latency, and recorded repeated runs.
+
+## 2026-12-26: Update Documentation
+
+### PR-18: Documentation and repository review
+
+**Files:** `README.md`, `ARCHITECTURE.md`, `docs/`
+
+<details>
+<summary>Prompt</summary>
+
+Review the Tomato repository and update the developer documentation to match the actual implementation. Cover architecture, local setup, environment variables, providers, API usage, authentication, routing, budgets, rate limits, caching, guardrails, tracing, prompt management, evaluations, agent, MCP, and admin dashboard. Also document Docker and Vercel deployment, testing, and load testing. Check the existing code against the documentation and point out anything missing, outdated, or incorrectly documented.
+
+</details>
+
+**Outcome:** README setup, configuration and API reference, and architecture notes matched to the code.
