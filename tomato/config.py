@@ -1,7 +1,10 @@
 import json
 import os
+import re
 
-DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL", "")
+DATABASE_URL = re.sub(
+    r"(?<=[?&])channel_binding=[^&]*&?", "", os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL", "")
+).rstrip("?&")
 REDIS_URL = os.getenv("REDIS_URL") or os.getenv("KV_URL", "redis://localhost:6379/0")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 EVAL_HOOKS = os.getenv("EVAL_HOOKS") == "1"

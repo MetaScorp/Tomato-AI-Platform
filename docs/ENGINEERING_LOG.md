@@ -286,3 +286,7 @@ The load test now warms up first and the mock provider can vary its latency. Gat
 | fixed 0.3 s | 17-29 ms | 44-73 ms |
 
 The 50 ms p95 target was met with varied latency, and in one of three runs with fixed latency, where all requests arrive in lockstep.
+
+## 2026-12-26: Drop channel_binding from Postgres URLs that asyncpg cannot parse
+
+`channel_binding` is removed from PostgreSQL URLs, which asyncpg cannot parse.
