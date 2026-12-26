@@ -231,3 +231,7 @@ Added `loadtest/acceptance.py`, which checks the main behaviours of any running 
 ## 2026-12-26: Show only the top spenders on the dashboard
 
 The dashboard spend chart shows the top eight teams.
+
+## 2026-12-26: Test shadow traffic and A/B reporting
+
+Added a test for A/B routing and shadow comparison reporting.

@@ -137,3 +137,18 @@ def test_spoken_hindi_phone_number_is_redacted(api, team):
 def test_outage_drill_survives_every_provider(api):
     report = api.post("/api/drill", headers=ADMIN).json()
     assert [row["succeeded"] for row in report] == [5, 5]
+
+
+def test_shadow_and_ab_reports(api):
+    created = api.post("/api/teams", json={"ab": {"model": "beta-large", "share": 1}, "shadow": {"model": "beta-large"}}, headers=ADMIN).json()
+    headers = {"Authorization": f"Bearer {created['api_key']}"}
+    assert ask(api, headers).headers["x-tomato-provider"] == "beta"
+    api.patch(f"/api/teams/{created['id']}", json={"ab": None}, headers=ADMIN)
+    assert ask(api, headers).headers["x-tomato-provider"] == "alpha"
+    for _ in range(25):
+        stats = api.get("/api/stats", headers=ADMIN).json()
+        if stats["shadow"]:
+            break
+        time.sleep(0.2)
+    assert any(row["candidate"] == "beta-large" for row in stats["shadow"])
+    assert any(row["variant"] == "b" for row in stats["variants"])
