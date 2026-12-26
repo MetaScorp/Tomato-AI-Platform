@@ -115,6 +115,18 @@ The UI is a single page served at `/` that uses the admin API. The MCP server at
 
 Docker Compose runs the gateway (port 8000), the control plane (port 8001, including the agent and MCP) and a worker for traces and evaluations. With `INLINE_WORKER=1`, the default, that work runs inside the web process instead.
 
+## Request headers
+
+| Header | Purpose |
+| --- | --- |
+| `Authorization: Bearer <key>` | team API key |
+| `X-Tomato-Chaos: fail-provider=<name>` | fail a provider for one request |
+| `X-Tomato-Route` | route name, matched against the team's `routes` setting |
+| `X-Tomato-Session` | group the traces of one agent run |
+| `X-Tomato-Trace-Id` (response) | look up the trace |
+
+API reference: `/docs`. Checks: `python -m pytest`, `python loadtest/acceptance.py`, `python loadtest/run.py`.
+
 ## Trade-offs
 
 | Decision | Benefit | Cost |
