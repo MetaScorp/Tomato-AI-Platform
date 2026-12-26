@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sys
 
 from . import evals, traces
 from .db import r
@@ -27,9 +28,10 @@ async def eval_loop():
             await asyncio.sleep(2)
 
 
-async def main():
-    await asyncio.gather(trace_loop(), eval_loop())
+async def main(role="all"):
+    loops = {"traces": [trace_loop], "evals": [eval_loop], "all": [trace_loop, eval_loop]}[role]
+    await asyncio.gather(*(loop() for loop in loops))
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(*sys.argv[1:]))

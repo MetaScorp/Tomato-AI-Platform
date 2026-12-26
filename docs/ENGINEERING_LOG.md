@@ -251,3 +251,15 @@ Three fixes:
 ## 2026-12-26: Run evals through the gateway and keep trace enqueue off the request path
 
 Evaluations now call the gateway with a temporary key, so they are redacted, traced and charged. Trace enqueue runs in a background task, and Redis connections have connect and read timeouts.
+
+## 2026-12-26: Split agent, trace writer and eval runner into their own services
+
+### ADR-0019: Edge routing per environment
+
+**Context.** Separate services need one external URL.
+
+**Decision.** Nginx in Docker Compose and rewrites in `vercel.json` on Vercel.
+
+**Consequences.** The two configurations have to be kept in step.
+
+The refund agent, trace writer and eval runner each became their own service. The gateway runs two workers in Compose.

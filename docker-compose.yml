@@ -13,15 +13,24 @@ x-service: &service
 services:
   gateway:
     <<: *service
-    command: uvicorn services.gateway:app --host 0.0.0.0 --port 8000
-    ports: ["8000:8000"]
+    command: uvicorn services.gateway:app --host 0.0.0.0 --port 8000 --workers 2
   control:
     <<: *service
-    command: uvicorn services.control:app --host 0.0.0.0 --port 8001
-    ports: ["8001:8001"]
-  worker:
+    command: uvicorn services.control:app --host 0.0.0.0 --port 8000
+  agent:
     <<: *service
-    command: python -m tomato.worker
+    command: uvicorn services.agent:app --host 0.0.0.0 --port 8000
+  trace-writer:
+    <<: *service
+    command: python -m tomato.worker traces
+  eval-runner:
+    <<: *service
+    command: python -m tomato.worker evals
+  edge:
+    image: nginx:1.27-alpine
+    ports: ["8000:8000"]
+    volumes: ["./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [gateway, control, agent]
   postgres:
     image: pgvector/pgvector:pg16
     environment: {POSTGRES_PASSWORD: postgres}

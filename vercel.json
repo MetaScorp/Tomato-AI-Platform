@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "gateway": { "root": ".", "framework": "fastapi", "entrypoint": "services.gateway:app" },
+    "control": { "root": ".", "framework": "fastapi", "entrypoint": "services.control:app" },
+    "agent": { "root": ".", "framework": "fastapi", "entrypoint": "services.agent:app" }
+  },
+  "rewrites": [
+    { "source": "/v1/(.*)", "destination": { "service": "gateway" } },
+    { "source": "/api/agent/(.*)", "destination": { "service": "agent" } },
+    { "source": "/(.*)", "destination": { "service": "control" } }
+  ]
+}

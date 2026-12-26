@@ -280,3 +280,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-26: Run evals through the gateway and keep trace enqueue off the request path
 
 **PR-11 (continued):** Evaluation requests now go through the gateway.
+
+## 2026-12-26: Split agent, trace writer and eval runner into their own services
+
+**PR-15 (continued):** Added Nginx routing, the agent service and the Vercel configuration.

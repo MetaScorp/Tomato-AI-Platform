@@ -42,7 +42,9 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | `tomato/seed.py` | Demo data and agent key |
 | `tests/` | pytest suite with mock providers |
 | `loadtest/` | Load test and recorded results, acceptance check |
+| `deploy/` | Nginx configuration |
 | `docker-compose.yml` | Local multi-service setup |
+| `vercel.json` | Vercel services |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
 
@@ -103,7 +105,15 @@ docker compose run --rm control python -m tomato.seed
 
 Add the printed `AGENT_API_KEY` to `.env` and run `docker compose up -d` again.
 
-The gateway listens on port 8000 and the control plane with the Admin UI on port 8001.
+The Admin UI and API are served through Nginx at http://localhost:8000.
+
+### Vercel
+
+1. Import the repository; `vercel.json` defines the gateway, control and agent services.
+2. Attach PostgreSQL (with pgvector) and Redis.
+3. Set `ADMIN_TOKEN`, the provider keys and `GATEWAY_URL`.
+4. Deploy, then run `python -m tomato.seed` against the deployed database.
+5. Set `AGENT_API_KEY` to the printed key and redeploy.
 
 ## Tests
 

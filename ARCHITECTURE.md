@@ -6,12 +6,18 @@ Tomato is a multi-tenant LLM platform that gives product teams one OpenAI-compat
 
 ```mermaid
 flowchart LR
-    App[Teams and refund agent] --> Gateway
+    App[Teams] --> Edge
+    Edge --> Gateway
+    Edge --> Agent[Refund agent]
+    Edge --> Control[Control plane, UI, MCP]
+    Agent -- HTTP only --> Gateway
     Gateway --> Providers[Groq / Gemini / OpenAI]
-    Gateway --> Redis[(Redis)]
-    Gateway --> Postgres[(Postgres + pgvector)]
-    Redis --> Worker[Trace writer and eval runner] --> Postgres
-    Control[Control plane, UI, MCP] --> Postgres
+    Gateway -- trace stream --> Redis[(Redis)]
+    Redis --> Writer[Trace writer] --> Postgres[(Postgres + pgvector)]
+    Control -- eval jobs --> Redis --> Evals[Eval runner]
+    Evals -- HTTP only --> Gateway
+    Gateway --> Postgres
+    Control --> Postgres
 ```
 
 ## Request pipeline
@@ -115,7 +121,7 @@ The UI is a single page served at `/` that uses the admin API. The MCP server at
 
 ## Processes
 
-Docker Compose runs the gateway (port 8000), the control plane (port 8001, including the agent and MCP) and a worker for traces and evaluations. With `INLINE_WORKER=1`, the default, that work runs inside the web process instead.
+Docker Compose runs the gateway, control plane, agent, trace writer and eval runner as separate services behind Nginx. `vercel.json` defines the gateway, control plane and agent as Vercel services.
 
 ## Request headers
 
@@ -141,3 +147,4 @@ API reference: `/docs`. Checks: `python -m pytest`, `python loadtest/acceptance.
 | Traces written asynchronously | No database write on the request path | Traces appear shortly after the request |
 | Structured output and topic-filtered replies are buffered before streaming | The whole reply is checked first | No token-by-token delivery for these requests |
 | Inline background processing by default | Runs without a worker process | Weaker lifecycle guarantees than a dedicated worker |
+| Separate gateway, control plane and agent services | Admin and agent work stays off the gateway | More processes and two routing configurations to maintain |
