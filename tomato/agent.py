@@ -68,8 +68,24 @@ async def chat(ask: Ask):
             timeout=90,
         )
         if response.is_error:
-            raise HTTPException(response.status_code, response.json()["error"]["message"])
-        message = response.json()["choices"][0]["message"]
+            try:
+                error = response.json().get("error", {})
+                message = error.get("message", "Gateway request failed")
+            except (ValueError, AttributeError):
+                message = "Gateway returned an invalid error response"
+
+            raise HTTPException(
+                status_code=response.status_code,
+                detail=message
+            )
+        try:
+            data = response.json()
+            message = data["choices"][0]["message"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise HTTPException(
+                status_code=502,
+                detail="Gateway returned an invalid chat completion response"
+            )
         messages.append(message)
         if not message.get("tool_calls"):
             return {"reply": message.get("content"), "steps": steps, "session": session}

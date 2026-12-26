@@ -7,23 +7,60 @@ from .db import r
 
 ADMIT = """
 local now = tonumber(ARGV[1])
+local rpm = tonumber(ARGV[2])
+if not now or not rpm or rpm < 0 then
+    return redis.error_reply("Invalid timestamp or RPM configuration")
+end
+if not tonumber(ARGV[3]) then
+    return redis.error_reply("Invalid request ID")
+end
 redis.call('zremrangebyscore', KEYS[1], 0, now - 60)
-if redis.call('zcard', KEYS[1]) >= tonumber(ARGV[2]) then
-  local first = redis.call('zrange', KEYS[1], 0, 0, 'withscores')[2]
-  return {1, math.ceil((first and first + 60 or now + 60) - now)}
+
+if rpm > 0 and redis.call('zcard', KEYS[1]) >= rpm then
+    local first = redis.call('zrange', KEYS[1], 0, 0, 'withscores')[2]
+    return {1, math.ceil((first and tonumber(first) + 60 or now + 60) - now)}
 end
 redis.call('zremrangebyscore', KEYS[3], 0, now)
 local tokens = tonumber(redis.call('hget', KEYS[2], 'tokens') or 0)
 local inr = tonumber(redis.call('hget', KEYS[2], 'inr') or 0)
 for _, hold in ipairs(redis.call('zrange', KEYS[3], 0, -1)) do
-  local t, c = string.match(hold, '^%w+:(%d+):(.+)$')
-  tokens, inr = tokens + t, inr + c
+    local _, t, c = string.match(hold, '^([^:]+):(%d+):([%d%.eE%+%-]+)$')
+    t = tonumber(t)
+    c = tonumber(c)
+
+    if t and c then
+        tokens = tokens + t
+        inr = inr + c
+    end
 end
-if ARGV[4] ~= '' and tokens >= tonumber(ARGV[4]) then return {2, 0} end
-if ARGV[5] ~= '' and inr >= tonumber(ARGV[5]) then return {3, 0} end
+
+local token_budget = tonumber(ARGV[4])
+local budget_inr = tonumber(ARGV[5])
+
+if token_budget and tokens >= token_budget then
+    return {2, 0}
+end
+
+if budget_inr and inr >= budget_inr then
+    return {3, 0}
+end
+
+local requested_tokens = tonumber(ARGV[6])
+local requested_inr = tonumber(ARGV[7])
+
+if not requested_tokens or requested_tokens < 0
+   or not requested_inr or requested_inr < 0 then
+    return redis.error_reply("Invalid reservation values")
+end
+
 redis.call('zadd', KEYS[1], now, ARGV[3])
 redis.call('expire', KEYS[1], 61)
-redis.call('zadd', KEYS[3], now + 120, ARGV[3] .. ':' .. ARGV[6] .. ':' .. ARGV[7])
+
+redis.call(
+    'zadd', KEYS[3], now + 120,
+    ARGV[3] .. ':' .. ARGV[6] .. ':' .. ARGV[7]
+)
+
 redis.call('expire', KEYS[3], 120)
 return {0, 0}
 """
