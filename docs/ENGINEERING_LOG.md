@@ -267,3 +267,7 @@ The refund agent, trace writer and eval runner each became their own service. Th
 ## 2026-12-26: Cover foreign tool history, disconnects, early stream failures and eval traffic
 
 Added tests for foreign tool history, client disconnects, early stream failures, outbound redaction and evaluation traffic.
+
+## 2026-12-26: Cut proxy overhead by sharding upstream pools and installing sniffio
+
+Upstream requests are spread over eight HTTP connection pools to reduce proxy overhead, and `sniffio` was added as a dependency.

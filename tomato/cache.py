@@ -8,7 +8,7 @@ import httpx
 from . import config
 from .db import execute, fetchrow
 from .guard import text_of
-from .providers import client
+from .providers import upstream
 
 
 async def embed(text):
@@ -16,7 +16,7 @@ async def embed(text):
     if not provider:
         return None
     try:
-        response = await client.post(
+        response = await next(upstream).post(
             f"{provider['base_url']}/embeddings",
             json={"model": config.EMBED_MODEL, "input": text, "dimensions": config.EMBED_DIM},
             headers={"Authorization": f"Bearer {provider['key']}"},

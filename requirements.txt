@@ -5,3 +5,4 @@ httpx>=0.27
 redis>=5
 asyncpg>=0.30
 jsonschema>=4.23
+sniffio>=1.3

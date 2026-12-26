@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 import json
 import random
 import time
@@ -8,7 +9,11 @@ import httpx
 from . import config
 from .db import r
 
-client = httpx.AsyncClient(timeout=config.TIMEOUT, limits=httpx.Limits(max_connections=200, max_keepalive_connections=100))
+client = httpx.AsyncClient(timeout=config.TIMEOUT)
+upstream = itertools.cycle([
+    httpx.AsyncClient(timeout=config.TIMEOUT, limits=httpx.Limits(max_connections=50, max_keepalive_connections=12))
+    for _ in range(8)
+])
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 EWMA = """local old = redis.call('hget', KEYS[1], ARGV[1])
 redis.call('hset', KEYS[1], ARGV[1], old and old * 0.8 + ARGV[2] * 0.2 or ARGV[2])"""
@@ -74,13 +79,14 @@ async def events(response, lines):
 
 async def call(model, body, stream):
     provider = config.PROVIDERS[model["provider"]]
-    request = client.build_request(
+    pool = next(upstream)
+    request = pool.build_request(
         "POST",
         f"{provider['base_url']}/chat/completions",
         json=payload(body, model, stream),
         headers={"Authorization": f"Bearer {provider['key']}"},
     )
-    response = await client.send(request, stream=stream)
+    response = await pool.send(request, stream=stream)
     if response.status_code >= 400:
         await response.aread()
         await response.aclose()
