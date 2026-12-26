@@ -223,3 +223,7 @@ The dashboard shows provider breaker state, spend by team, the outage drill and 
 ## 2026-12-26: Cover budget races, rejection traces, breaker and outage drill
 
 Added tests for parallel budget admission, rejection traces, streamed topic policy, spoken Hindi numbers, the circuit breaker and the outage drill.
+
+## 2026-12-26: Add acceptance check that runs against any deployment
+
+Added `loadtest/acceptance.py`, which checks the main behaviours of any running deployment.

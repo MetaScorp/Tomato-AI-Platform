@@ -41,7 +41,7 @@ An OpenAI-compatible LLM gateway with provider routing, usage limits, semantic c
 | `tomato/worker.py` | Background worker |
 | `tomato/seed.py` | Demo data and agent key |
 | `tests/` | pytest suite with mock providers |
-| `loadtest/` | Load test and recorded results |
+| `loadtest/` | Load test and recorded results, acceptance check |
 | `docker-compose.yml` | Local multi-service setup |
 | `ARCHITECTURE.md` | Diagram, data model, trade-offs |
 | `docs/` | Engineering log, prompt log |
@@ -111,6 +111,12 @@ The pytest suite starts the application against mock providers. It needs Postgre
 
 ```bash
 python -m pytest
+```
+
+The acceptance check runs against a running deployment with `EVAL_HOOKS=1`:
+
+```bash
+GATEWAY_URL=http://localhost:8000 ADMIN_TOKEN=local-admin python loadtest/acceptance.py
 ```
 
 Load test (results in `loadtest/results.txt`):
