@@ -235,3 +235,7 @@ The dashboard spend chart shows the top eight teams.
 ## 2026-12-26: Test shadow traffic and A/B reporting
 
 Added a test for A/B routing and shadow comparison reporting.
+
+## 2026-12-26: Update load test results after repeated runs
+
+Repeated load test runs with the cache on gave p50 26-37 ms and p95 138-308 ms.
