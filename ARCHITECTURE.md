@@ -121,7 +121,25 @@ The UI is a single page served at `/` that uses the admin API. The MCP server at
 
 ## Processes
 
-Docker Compose runs the gateway, control plane, agent, trace writer and eval runner as separate services behind Nginx. `vercel.json` defines the gateway, control plane and agent as Vercel services.
+| Service | Docker Compose | Vercel |
+| --- | --- | --- |
+| Edge router | `edge` | `vercel.json` rewrites |
+| Gateway | `gateway` | `gateway` service |
+| Control plane, UI, MCP | `control` | `control` service |
+| Refund agent | `agent` | `agent` service |
+| Trace writer | `trace-writer` | runs after each response |
+| Eval runner | `eval-runner` | runs after the request that starts it |
+
+Deleting `vercel.json` deploys the same code as one app from `app.py`.
+
+For always-on workers on Vercel, add Daemons to `vercel.json` and set `INLINE_WORKER=0`:
+
+```json
+"daemons": {
+  "trace-writer": { "root": ".", "entrypoint": "Dockerfile", "command": ["python", "-m", "tomato.worker", "traces"], "instances": { "iad1": 1 } },
+  "eval-runner": { "root": ".", "entrypoint": "Dockerfile", "command": ["python", "-m", "tomato.worker", "evals"], "instances": { "iad1": 1 } }
+}
+```
 
 ## Request headers
 
