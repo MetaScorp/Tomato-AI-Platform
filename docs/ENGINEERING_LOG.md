@@ -271,3 +271,7 @@ Added tests for foreign tool history, client disconnects, early stream failures,
 ## 2026-12-26: Cut proxy overhead by sharding upstream pools and installing sniffio
 
 Upstream requests are spread over eight HTTP connection pools to reduce proxy overhead, and `sniffio` was added as a dependency.
+
+## 2026-12-26: Serialise trace drains so reads never miss an in-flight batch
+
+Trace drains are serialised with a lock, so a read cannot miss a batch that is still being written.

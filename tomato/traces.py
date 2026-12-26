@@ -10,6 +10,7 @@ from .db import pool, r
 
 STREAM, GROUP = "traces", "writers"
 PENDING = set()
+LOCK = asyncio.Lock()
 COLUMNS = (
     "id ts team_id route provider model variant status prompt_tokens completion_tokens cost_inr "
     "latency_ms overhead_ms cache_hit fallback attempts shadow_of request response session decision"
@@ -44,6 +45,11 @@ async def ensure_group(stream, group):
 
 
 async def drain(block=None):
+    async with LOCK:
+        return await write(block)
+
+
+async def write(block):
     if PENDING:
         await asyncio.wait(PENDING)
     await ensure_group(STREAM, GROUP)
