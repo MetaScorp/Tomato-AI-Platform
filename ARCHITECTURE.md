@@ -109,7 +109,7 @@ Evaluation runs compare prompt versions across models and record accuracy, laten
 
 ## Admin UI and MCP
 
-The UI is a single page served at `/` that uses the admin API. The MCP server at `POST /mcp` exposes `spend_by_team`, `platform_stats` behind the admin token.
+The UI is a single page served at `/` that uses the admin API. The MCP server at `POST /mcp` exposes `spend_by_team`, `platform_stats` and `explain_request` behind the admin token.
 
 ## Processes
 

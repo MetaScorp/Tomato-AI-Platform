@@ -211,3 +211,7 @@ Every outcome is now traced, including rejections, with the decisions taken. The
 ## 2026-12-25: Redact spoken phone numbers and add eval match modes
 
 Phone numbers spelled out in English or Hindi words are redacted. Evaluation cases can use `word` (default), `exact` or `regex` matching.
+
+## 2026-12-26: Add outage drill, spend forecast, trace explain tool and capped test teams
+
+Added an outage drill that fails each provider in turn, a month-end spend forecast, the `explain_request` MCP tool, a session ID for agent runs and a default budget for teams created by the test hooks.

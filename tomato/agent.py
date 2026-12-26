@@ -1,4 +1,5 @@
 import json
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -58,12 +59,12 @@ async def chat(ask: Ask):
     if not config.AGENT_API_KEY:
         raise HTTPException(503, "AGENT_API_KEY is not configured")
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": ask.message}]
-    steps = []
+    steps, session = [], uuid.uuid4().hex
     for _ in range(6):
         response = await client.post(
             f"{config.GATEWAY_URL}/v1/chat/completions",
             json={"model": "auto", "messages": messages, "tools": TOOLS},
-            headers={"Authorization": f"Bearer {config.AGENT_API_KEY}", "X-Tomato-Route": "refund"},
+            headers={"Authorization": f"Bearer {config.AGENT_API_KEY}", "X-Tomato-Route": "refund", "X-Tomato-Session": session},
             timeout=90,
         )
         if response.is_error:
@@ -71,7 +72,7 @@ async def chat(ask: Ask):
         message = response.json()["choices"][0]["message"]
         messages.append(message)
         if not message.get("tool_calls"):
-            return {"reply": message.get("content"), "steps": steps}
+            return {"reply": message.get("content"), "steps": steps, "session": session}
         for call in message["tool_calls"]:
             name = call["function"]["name"]
             try:
@@ -81,4 +82,4 @@ async def chat(ask: Ask):
                 result = {"error": "Invalid tool arguments"}
             steps.append({"tool": name, "result": result})
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result, default=str)})
-    return {"reply": "I have escalated this to a human agent.", "steps": steps}
+    return {"reply": "I have escalated this to a human agent.", "steps": steps, "session": session}

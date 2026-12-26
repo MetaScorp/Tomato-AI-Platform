@@ -1,9 +1,10 @@
 import json
 
-from fastapi import APIRouter, Depends, Request, Response
+from asyncpg import DataError
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from .auth import admin
-from .control import stats
+from .control import stats, trace_detail
 from .db import fetch
 
 router = APIRouter(dependencies=[Depends(admin)])
@@ -17,6 +18,11 @@ TOOLS = [
         "name": "platform_stats",
         "description": "Latency, error rate, cache hit rate and spend over the last N hours.",
         "inputSchema": {"type": "object", "properties": {"hours": {"type": "integer", "default": 24}}},
+    },
+    {
+        "name": "explain_request",
+        "description": "Why a request was routed, cached, blocked or failed over, by its trace id.",
+        "inputSchema": {"type": "object", "properties": {"trace_id": {"type": "string"}}, "required": ["trace_id"]},
     },
 ]
 
@@ -50,9 +56,12 @@ async def mcp(request: Request):
     elif method == "ping":
         result = {}
     elif method == "tools/call" and params.get("name") in {t["name"] for t in TOOLS}:
-        handler = spend_by_team if params["name"] == "spend_by_team" else stats
-        data = await handler(**params.get("arguments") or {})
-        result = {"content": [{"type": "text", "text": json.dumps(data, default=str)}]}
+        handlers = {"spend_by_team": spend_by_team, "platform_stats": stats, "explain_request": trace_detail}
+        try:
+            data = await handlers[params["name"]](**params.get("arguments") or {})
+            result = {"content": [{"type": "text", "text": json.dumps(data, default=str)}]}
+        except (HTTPException, TypeError, ValueError, DataError) as error:
+            result = {"content": [{"type": "text", "text": str(error)}], "isError": True}
     else:
         return {**reply, "error": {"code": -32601, "message": "Unknown method or tool"}}
     return {**reply, "result": result}

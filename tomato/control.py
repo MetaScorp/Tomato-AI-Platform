@@ -5,9 +5,10 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import config, evals, limits, prompts, traces
+from . import config, evals, limits, prompts, providers, traces
 from .auth import admin, create_key
 from .db import execute, fetch, fetchrow, r
+from .providers import client
 
 router = APIRouter(prefix="/api", dependencies=[Depends(admin)])
 hooks = APIRouter(prefix="/api/eval", dependencies=[Depends(admin)])
@@ -78,6 +79,7 @@ async def teams():
     )
     for row in rows:
         row["used_tokens"], row["used_inr"] = await limits.usage(row["id"])
+        row.update(limits.forecast(row["used_inr"], row["budget_inr"]))
     return rows
 
 
@@ -198,7 +200,8 @@ async def stats(hours: int = 24):
             hours,
         ),
     )
-    return {"summary": summary, "teams": by_team, "variants": by_variant, "shadow": shadows}
+    breakers = await providers.breaker_states(config.PROVIDERS)
+    return {"summary": summary, "teams": by_team, "variants": by_variant, "shadow": shadows, "breakers": breakers}
 
 
 @router.get("/traces")
@@ -210,6 +213,44 @@ async def recent_traces(limit: int = 50, route: str | None = None):
     )
 
 
+@router.get("/traces/{trace_id}")
+async def trace_detail(trace_id: str):
+    if config.INLINE_WORKER:
+        await traces.drain()
+    row = await fetchrow("SELECT * FROM traces WHERE id = $1", trace_id)
+    if not row:
+        raise HTTPException(404, "Trace not found")
+    return row
+
+
+@router.post("/drill")
+async def outage_drill(requests: int = 5):
+    team = await insert_team(Team(name=f"drill-{uuid.uuid4().hex[:8]}", budget_inr=config.HOOK_BUDGET_INR, cache_ttl=0))
+    key = await create_key(team["id"])
+
+    async def probe(provider, number):
+        response = await client.post(
+            f"{config.GATEWAY_URL}/v1/chat/completions",
+            json={"model": "auto", "messages": [{"role": "user", "content": f"Reply OK ({number})"}], "max_tokens": 200},
+            headers={"Authorization": f"Bearer {key}", "X-Tomato-Chaos": f"fail-provider={provider}", "X-Tomato-Route": "drill"},
+        )
+        return response.status_code, response.headers.get("x-tomato-provider")
+
+    report = []
+    try:
+        for provider in config.PROVIDERS:
+            results = await asyncio.gather(*(probe(provider, i) for i in range(min(requests, 20))))
+            report.append({
+                "killed": provider,
+                "requests": len(results),
+                "succeeded": sum(status == 200 for status, _ in results),
+                "served_by": sorted({name for _, name in results if name}),
+            })
+    finally:
+        await execute("UPDATE keys SET revoked = true WHERE team_id = $1", team["id"])
+    return report
+
+
 class HookTeam(BaseModel):
     rpm: int = 600
     budget_inr: float | None = None
@@ -218,7 +259,10 @@ class HookTeam(BaseModel):
 
 @hooks.post("/team")
 async def eval_team(body: HookTeam | None = None):
-    row = await insert_team(Team(**(body or HookTeam()).model_dump()))
+    options = (body or HookTeam()).model_dump()
+    if options["budget_inr"] is None:
+        options["budget_inr"] = config.HOOK_BUDGET_INR
+    row = await insert_team(Team(**options))
     return {"api_key": await create_key(row["id"])}
 
 

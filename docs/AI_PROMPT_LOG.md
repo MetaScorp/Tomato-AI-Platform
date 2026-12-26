@@ -268,3 +268,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-25: Redact spoken phone numbers and add eval match modes
 
 **PR-06 (continued):** Added redaction of spelled-out phone numbers.
+
+## 2026-12-26: Add outage drill, spend forecast, trace explain tool and capped test teams
+
+**PR-13 (continued):** Added the `explain_request` tool.
