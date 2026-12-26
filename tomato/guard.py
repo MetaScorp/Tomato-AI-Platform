@@ -9,6 +9,7 @@ PII = [
     ("PHONE", re.compile(r"(?<![\w-])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![\w-])")),
     ("AADHAAR", re.compile(r"(?<![\w-])\d{4}[\s-]?\d{4}[\s-]?\d{4}(?![\w-])")),
 ]
+OPAQUE = {"model", "id", "tool_call_id", "url", "data", "extra_content"}
 DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 WORD = (
     "(?:शून्य|एक|दो|तीन|चार|पांच|पाँच|छह|छः|सात|आठ|नौ|zero|one|two|three|four|five|six|seven|eight|nine"
@@ -25,19 +26,30 @@ def redact(text):
     return text
 
 
-def redact_message(message):
-    message = dict(message)
-    content = message.get("content")
-    if isinstance(content, str):
-        message["content"] = redact(content)
-    elif isinstance(content, list):
-        message["content"] = [{**p, "text": redact(p["text"])} if "text" in p else p for p in content]
-    if message.get("tool_calls"):
-        message["tool_calls"] = [
-            {**t, "function": {**t["function"], "arguments": redact(t["function"]["arguments"])}}
-            for t in message["tool_calls"]
-        ]
-    return message
+def scrub(value, strict=False):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, list):
+        return [scrub(v, strict) for v in value]
+    if isinstance(value, dict):
+        return {
+            k: v if k in OPAQUE and not strict else scrub_arguments(v) if k == "arguments" else scrub(v, strict)
+            for k, v in value.items()
+        }
+    if strict and type(value) is int and redact(str(value)) != str(value):
+        return redact(str(value))
+    return value
+
+
+def scrub_arguments(value):
+    if not isinstance(value, str):
+        return scrub(value)
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return redact(value)
+    clean = scrub(parsed, strict=True)
+    return value if clean == parsed else json.dumps(clean, ensure_ascii=False)
 
 
 def text_of(message):

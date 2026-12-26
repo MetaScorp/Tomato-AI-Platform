@@ -35,12 +35,22 @@ def cost_inr(model, prompt_tokens, completion_tokens):
     return (prompt_tokens * model["input"] + completion_tokens * model["output"]) / 1e6 * config.USD_INR
 
 
+def sign(message):
+    calls = message.get("tool_calls")
+    if not calls or (calls[0].get("extra_content") or {}).get("google", {}).get("thought_signature"):
+        return message
+    signature = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+    return {**message, "tool_calls": [{**calls[0], "extra_content": signature}, *calls[1:]]}
+
+
 def payload(body, model, stream):
     data = {**body, "model": model["model"], "stream": stream}
     data.pop("stream_options", None)
     if stream:
         data["stream_options"] = {"include_usage": True}
-    if model["provider"] != "gemini":
+    if model["provider"] == "gemini":
+        data["messages"] = [sign(m) for m in data["messages"]]
+    else:
         data["messages"] = [
             {**m, "tool_calls": [{k: v for k, v in t.items() if k != "extra_content"} for t in m["tool_calls"]]}
             if m.get("tool_calls")
@@ -78,20 +88,37 @@ async def call(model, body, stream):
     if not stream:
         return response.json()
     chunks = events(response, response.aiter_lines())
-    first = await anext(chunks, None)
-    if first is None or "error" in first:
+    held = []
+    try:
+        async for chunk in chunks:
+            if "error" in chunk:
+                raise httpx.RemoteProtocolError("stream failed")
+            held.append(chunk)
+            if has_output(chunk):
+                break
+        if not held:
+            raise httpx.RemoteProtocolError("empty stream")
+    except BaseException:
         await chunks.aclose()
-        raise httpx.RemoteProtocolError("empty or failed stream")
+        raise
 
     async def replay():
         try:
-            yield first
+            for chunk in held:
+                yield chunk
             async for chunk in chunks:
                 yield chunk
         finally:
             await chunks.aclose()
 
     return replay()
+
+
+def has_output(chunk):
+    return any(
+        choice.get("finish_reason") or any(choice.get("delta", {}).get(k) for k in ("content", "tool_calls", "refusal"))
+        for choice in chunk.get("choices") or []
+    )
 
 
 async def record_failure(provider):

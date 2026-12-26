@@ -77,9 +77,9 @@ Only `keys.team_id` is enforced as a foreign key; the other relationships are by
 
 ## Providers and routing
 
-`tomato/providers.py` calls each provider through its OpenAI-compatible endpoint. Policies are `cheapest`, `fastest` and `quality`. Retryable errors are retried with exponential backoff and count towards a per-provider circuit breaker, which admits a single probe request when half-open. A provider can be failed for one request through the chaos set. Gemini thought signatures are kept in Gemini history and removed for other providers.
+`tomato/providers.py` calls each provider through its OpenAI-compatible endpoint. Policies are `cheapest`, `fastest` and `quality`. Retryable errors are retried with exponential backoff and count towards a per-provider circuit breaker, which admits a single probe request when half-open. A provider can be failed for one request through the chaos set. Gemini thought signatures are kept in Gemini history and removed for other providers; tool history from another provider is signed with a placeholder before it is sent to Gemini.
 
-There is no switch to another provider once a stream has started.
+A stream is committed to a provider only when its first output arrives. Failures before that fall back; failures after it are returned to the client.
 
 ## Limits and budgets
 
@@ -88,6 +88,8 @@ Requests per minute are limited per key with a sliding window. Token and INR bud
 ## Guardrails
 
 `tomato/guard.py` redacts email addresses, PAN, Indian phone numbers and Aadhaar numbers, including numbers written in Devanagari digits and phone numbers spelled out in English or Hindi. Blocked topics are matched as whole words. Structured output is validated against the requested JSON schema.
+
+Redaction covers every text field sent upstream, including tool-call arguments.
 
 ## Semantic cache
 
@@ -132,7 +134,7 @@ API reference: `/docs`. Checks: `python -m pytest`, `python loadtest/acceptance.
 | Decision | Benefit | Cost |
 | --- | --- | --- |
 | PostgreSQL with pgvector for all persistent data | One datastore to run | A large `traces` table may need partitioning |
-| No provider switch once a stream has started | A reply never mixes two models | A later failure reaches the client |
+| No provider switch once a stream has produced output | A reply never mixes two models | A later failure reaches the client |
 | Estimated cost reserved at admission | Parallel requests cannot all pass a nearly spent budget | The estimate can differ from the actual cost |
 | Pattern and keyword guardrails | Fast and predictable | Can miss cases or match too much |
 | Strict matching in the semantic cache | Fewer wrong answers | Lower hit rate |

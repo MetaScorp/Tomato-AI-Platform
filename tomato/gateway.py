@@ -1,3 +1,4 @@
+import asyncio
 import difflib
 import json
 import random
@@ -130,9 +131,10 @@ async def chat(
             messages.insert(0, {"role": "system", "content": prompts.render(prompt["template"], spec.get("variables", {}))})
         if not messages:
             raise ValueError("messages must not be empty")
-        clean = [guard.redact_message(m) for m in messages]
-        redacted = clean != messages
-        body["messages"] = clean
+        body["messages"] = messages
+        safe = guard.scrub(body)
+        redacted, body = safe != body, safe
+        clean = body["messages"]
         user_text = "\n".join(guard.text_of(m) for m in clean if m["role"] == "user")
         estimate = len(raw) // 4 + int(body.get("max_completion_tokens") or body.get("max_tokens") or 256)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
@@ -200,27 +202,39 @@ async def chat(
     }
 
     if upstream_stream:
-        async def relay():
-            content, usage, finish_reason, complete = [], None, None, False
+        queue, content, seen = asyncio.Queue(), [], {"usage": None, "finish": None, "error": None}
+
+        async def pump():
             try:
                 async for chunk in result:
-                    usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
+                    seen["usage"] = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or seen["usage"]
                     for choice in chunk.get("choices") or []:
                         content.append(choice.get("delta", {}).get("content") or "")
-                        finish_reason = choice.get("finish_reason") or finish_reason
+                        seen["finish"] = choice.get("finish_reason") or seen["finish"]
+                    queue.put_nowait(chunk)
+            except Exception as error:
+                seen["error"] = type(error).__name__
+                await providers.record_failure(model["provider"])
+            finally:
+                queue.put_nowait(None)
+
+        async def relay():
+            upstream = asyncio.create_task(pump())
+            try:
+                while (chunk := await queue.get()) is not None:
                     if chunk.get("choices") or include_usage:
                         yield sse(chunk)
-                complete = True
-            except Exception as error:
-                yield sse({"error": {"message": f"Upstream stream failed: {type(error).__name__}", "code": "provider_error"}})
+                if seen["error"]:
+                    yield sse({"error": {"message": f"Upstream stream failed: {seen['error']}", "code": "provider_error"}})
             finally:
                 with anyio.CancelScope(shield=True):
-                    await result.aclose()
+                    await asyncio.wait([upstream], timeout=config.TIMEOUT)
+                    upstream.cancel()
                     text = "".join(content)
                     guess = {"prompt_tokens": len(trace["request"]) // 4, "completion_tokens": len(text) // 4}
                     trace["latency_ms"] = (time.perf_counter() - started) * 1000
-                    await finish(team, trace, model, usage or guess, text, hold)
-                    if complete and finish_reason == "stop":
+                    await finish(team, trace, model, seen["usage"] or guess, text, hold)
+                    if not seen["error"] and seen["finish"] == "stop":
                         state["content"] = text
                         if key:
                             await cache.store(team, key, {

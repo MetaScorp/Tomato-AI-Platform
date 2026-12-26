@@ -239,3 +239,11 @@ Added a test for A/B routing and shadow comparison reporting.
 ## 2026-12-26: Update load test results after repeated runs
 
 Repeated load test runs with the cache on gave p50 26-37 ms and p95 138-308 ms.
+
+## 2026-12-26: Fix Gemini fallback mid tool loop, redact every outbound field and fail over before the first token
+
+Three fixes:
+
+- Falling back to Gemini in the middle of a tool loop failed on tool calls without a thought signature; such history is now signed with a placeholder.
+- Redaction now covers every outbound text field, including tool-call arguments.
+- A stream now falls back if it fails before the first output. After that, the upstream is read to the end even if the client disconnects, so provider usage is recorded.

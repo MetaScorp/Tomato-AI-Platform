@@ -272,3 +272,7 @@ Benchmark Tomato's gateway performance separately from external LLM response tim
 ## 2026-12-26: Add outage drill, spend forecast, trace explain tool and capped test teams
 
 **PR-13 (continued):** Added the `explain_request` tool.
+
+## 2026-12-26: Fix Gemini fallback mid tool loop, redact every outbound field and fail over before the first token
+
+**PR-04 (continued):** Tool history from other providers is signed before it is sent to Gemini.
