@@ -47,11 +47,16 @@ async def chat(provider: str, request: Request):
         return {**base, "object": "chat.completion", "choices": [{"index": 0, "message": message, "finish_reason": finish}], "usage": usage}
 
     async def chunks():
+        if f"stutter-{provider}" in text:
+            yield f"data: {json.dumps({**base, 'choices': [{'index': 0, 'delta': {'role': 'assistant'}}]})}\n\n"
+            yield 'data: {"error": "overloaded"}\n\n'
+            return
         delta = dict(message)
         if delta.get("tool_calls"):
             delta["tool_calls"] = [{"index": 0, **delta["tool_calls"][0]}]
         for choices in ([{"index": 0, "delta": delta, "finish_reason": None}], [{"index": 0, "delta": {}, "finish_reason": finish}]):
             yield f"data: {json.dumps({**base, 'choices': choices})}\n\n"
+            await asyncio.sleep(0.3 if "slow" in text else 0)
         yield f"data: {json.dumps({**base, 'choices': [], 'usage': usage})}\n\n"
         yield "data: [DONE]\n\n"
 

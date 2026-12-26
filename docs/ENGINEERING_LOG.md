@@ -263,3 +263,7 @@ Evaluations now call the gateway with a temporary key, so they are redacted, tra
 **Consequences.** The two configurations have to be kept in step.
 
 The refund agent, trace writer and eval runner each became their own service. The gateway runs two workers in Compose.
+
+## 2026-12-26: Cover foreign tool history, disconnects, early stream failures and eval traffic
+
+Added tests for foreign tool history, client disconnects, early stream failures, outbound redaction and evaluation traffic.

@@ -152,3 +152,35 @@ def test_shadow_and_ab_reports(api):
         time.sleep(0.2)
     assert any(row["candidate"] == "beta-large" for row in stats["shadow"])
     assert any(row["variant"] == "b" for row in stats["variants"])
+
+
+def test_stream_fails_over_before_first_token(api, team):
+    response = ask(api, team(), f"stutter-alpha {uuid.uuid4().hex}", stream=True)
+    assert response.headers["x-tomato-provider"] == "beta" and "beta: stutter" in response.text
+
+
+def test_disconnected_stream_still_counts_provider_tokens(api, team):
+    body = {"model": "auto", "stream": True, "messages": [{"role": "user", "content": f"slow {uuid.uuid4().hex}"}]}
+    with api.stream("POST", "/v1/chat/completions", json=body, headers=team()) as response:
+        next(response.iter_lines())
+    for _ in range(25):
+        trace = api.get(f"/api/traces/{response.headers['x-tomato-trace-id']}", headers=ADMIN)
+        if trace.status_code == 200:
+            break
+        time.sleep(0.2)
+    assert (trace.json()["prompt_tokens"], trace.json()["completion_tokens"]) == (10, 5)
+
+
+def test_eval_traffic_is_redacted_traced_and_charged(api):
+    name = uuid.uuid4().hex
+    api.post("/api/prompts", json={"name": name, "template": "Echo."}, headers=ADMIN)
+    api.post("/api/datasets", json={"name": name, "cases": [{"input": f"{name} 9876543210", "expected": "phone"}]}, headers=ADMIN)
+    run = {"dataset": name, "prompt": name, "versions": [1], "models": ["alpha-small"]}
+    api.post("/api/runs", json=run, headers=ADMIN)
+    for _ in range(25):
+        traces = [t for t in api.get("/api/traces?route=eval&limit=200", headers=ADMIN).json() if name in t["request"]]
+        if traces:
+            break
+        time.sleep(0.2)
+    assert "[PHONE]" in traces[0]["request"] and "9876543210" not in traces[0]["request"]
+    assert traces[0]["cost_inr"] > 0 and traces[0]["decision"]["prompt"] == f"{name}@v1"
