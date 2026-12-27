@@ -72,10 +72,12 @@ def usage_key(team_id):
 
 async def admit(team, tokens, inr):
     member = uuid.uuid4().hex
-    limits = ["" if team[k] is None else team[k] for k in ("token_budget", "budget_inr")]
+    token_budget = "" if team["token_budget"] is None else team["token_budget"]
+    budget_inr = "" if team["budget_inr"] is None else f"{team['budget_inr']:.12f}"
+    inr = f"{inr:.12f}"
     code, retry_after = await r.eval(
         ADMIT, 3, f"rpm:{team['key_id']}", usage_key(team["id"]), f"holds:{team['id']}",
-        time.time(), team["rpm"], member, *limits, tokens, inr,
+        time.time(), team["rpm"], member, token_budget, budget_inr, tokens, inr,
     )
     return code, retry_after, f"{member}:{tokens}:{inr}"
 
