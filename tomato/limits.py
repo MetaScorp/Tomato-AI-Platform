@@ -11,12 +11,12 @@ local rpm = tonumber(ARGV[2])
 if not now or not rpm or rpm < 0 then
     return redis.error_reply("Invalid timestamp or RPM configuration")
 end
-if not tonumber(ARGV[3]) then
+if not ARGV[3] or ARGV[3] == '' then
     return redis.error_reply("Invalid request ID")
 end
 redis.call('zremrangebyscore', KEYS[1], 0, now - 60)
 
-if rpm > 0 and redis.call('zcard', KEYS[1]) >= rpm then
+if redis.call('zcard', KEYS[1]) >= rpm then
     local first = redis.call('zrange', KEYS[1], 0, 0, 'withscores')[2]
     return {1, math.ceil((first and tonumber(first) + 60 or now + 60) - now)}
 end
