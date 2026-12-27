@@ -185,6 +185,12 @@ The application uses tokens and API keys instead of user accounts.
 | Team API key | returned by `POST /api/eval/team` | `/v1/chat/completions` |
 | Agent key | printed by `python -m tomato.seed` | Agent calls to the gateway |
 
+Live demo: https://tomato-ai-rho.vercel.app
+
+| Credential | Demo value | Used for |
+| --- | --- | --- |
+| Admin token | `348665a7b4107d8d2f22ecba5592d5bbc602db41ef38aab2` | Admin UI and admin routes |
+
 Demo orders for the refund agent:
 
 | Order | Customer | Scenario | Result |
