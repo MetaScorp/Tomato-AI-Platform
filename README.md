@@ -243,7 +243,7 @@ curl http://localhost:8000/v1/chat/completions \
 | M7: Traces and dashboard | Done | On Vercel, traces are written after each response |
 | M8: Refund agent | Done | Mock orders database |
 | G1: Admin UI | Done | |
-| G2: Load test | Partial | 50 concurrent streams, target p95 < 50 ms: 10-15 ms with varied provider latency, 44-73 ms with fixed latency |
+| G2: Load test | Partial | 50 concurrent streams against a mock provider, target p95 < 50 ms: 10-15 ms with varied latency, 44-73 ms with fixed latency |
 | G3: Shadow traffic | Done | |
 | Bonus: MCP server | Done | |
 | Bonus: A/B routing | Done | |

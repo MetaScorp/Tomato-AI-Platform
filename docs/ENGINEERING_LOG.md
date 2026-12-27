@@ -278,7 +278,7 @@ Trace drains are serialised with a lock, so a read cannot miss a batch that is s
 
 ## 2026-12-26: Warm up the load test, vary mock latency and record results
 
-The load test now warms up first and the mock provider can vary its latency. Gateway overhead over three runs each:
+The load test now warms up first and the mock provider can vary its latency. Gateway overhead against the mock provider over three runs each:
 
 | Provider latency | p50 | p95 |
 | --- | --- | --- |
