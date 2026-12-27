@@ -103,6 +103,13 @@ async def chat(
         "decision": decision, "cache_hit": False, "fallback": False,
     }
     tracking = {"X-Tomato-Trace-Id": trace["id"]}
+    timings, last = decision.setdefault("timings_ms", {}), [started]
+
+    def mark(step):
+        now = time.perf_counter()
+        timings[step] = round((now - last[0]) * 1000, 1)
+        last[0] = now
+
     if config.INLINE_WORKER:
         background.add_task(traces.drain)
 
@@ -119,6 +126,7 @@ async def chat(
     if not team:
         return await reject(401, "Invalid API key", "invalid_api_key")
     trace["team_id"] = team["id"]
+    mark("auth")
     try:
         raw = await request.body()
         body = json.loads(raw)
@@ -142,8 +150,10 @@ async def chat(
     decision["pii_redacted"] = redacted
     trace["request"] = json.dumps(clean, ensure_ascii=False)[-4000:]
 
+    mark("guardrails")
     price = max((providers.cost_inr(m, estimate, 0) for m in config.MODELS), default=0)
     code, retry_after, held = await limits.admit(team, estimate, price)
+    mark("limits")
     if code == 1:
         message = f"Rate limit of {team['rpm']} requests per minute exceeded"
         return await reject(429, message, "rate_limit_exceeded", {"Retry-After": str(retry_after)})
@@ -171,6 +181,7 @@ async def chat(
     skip_cache = chaos or redacted or not team["cache_ttl"]
     key, embed_ms = (None, 0) if skip_cache else await cache.prepare({**body, "model": model_name}, policy)
     hit, similarity = await cache.lookup(team, key) if key else (None, None)
+    mark("cache")
     decision.update(policy=policy, similarity=similarity, threshold=team["cache_threshold"], embed_ms=round(embed_ms, 1))
     if hit:
         hit["usage"] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
@@ -188,12 +199,14 @@ async def chat(
     schema = guard.schema_of(body)
     upstream_stream = stream and schema is None and not team["blocked_topics"]
     ordered = await providers.candidates(model_name, policy)
+    mark("routing")
     decision["candidates"] = [m["model"] for m in ordered]
     try:
         model, result, attempts, upstream_ms = await providers.route(body, ordered, chaos, upstream_stream)
     except providers.ProviderError as error:
         return await reject(error.status, error.message, "provider_error", attempts=error.attempts, fallback=bool(error.attempts))
     overhead = (time.perf_counter() - started) * 1000 - upstream_ms - embed_ms
+    mark("provider")
     trace.update(attempts=attempts, fallback=bool(attempts), overhead_ms=overhead)
     decision["upstream_ms"] = round(upstream_ms, 1)
     headers = {
