@@ -107,7 +107,7 @@ Traces are queued on a Redis Stream and written to PostgreSQL in batches, keepin
 
 ## Control plane
 
-`tomato/control.py` serves the admin API under `/api`: teams, keys, prompts, datasets, evaluation runs, statistics and traces. All of it requires the admin token. The hooks under `/api/eval` are mounted only when `EVAL_HOOKS=1` and require the same token.
+`tomato/control.py` serves the admin API under `/api`: teams, keys, prompts, datasets, evaluation runs, statistics and traces. All of it requires the admin token. The hooks under `/api/eval` are mounted only when `EVAL_HOOKS=1`. They take no token, and the budget of a team they create is capped at `HOOK_BUDGET_INR`.
 
 Evaluation runs call the gateway over HTTP with a short-lived key for the `eval-runner` team, so they are redacted, traced and charged like other traffic.
 

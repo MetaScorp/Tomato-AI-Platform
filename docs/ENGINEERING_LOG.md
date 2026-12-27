@@ -106,7 +106,7 @@ Candidate ordering is now a single sort: policy order with the requested model f
 
 **Consequences.** Result quality depends on the dataset and scoring method.
 
-The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1` and require the admin token.
+The `/api/eval` hooks are mounted only when `EVAL_HOOKS=1`.
 
 ## 2026-12-25: Add refund resolution agent running through the gateway
 
@@ -162,7 +162,7 @@ Added `app.py`, which mounts the gateway, control plane, agent and MCP server in
 
 **Context.** Live APIs cost money and are not deterministic.
 
-**Decision.** pytest starts the application with a mock provider server and covers routing, streaming, fallback, limits, budgets, redaction, schema repair, cache isolation, evaluations, agent, MCP, empty requests and hook authorization.
+**Decision.** pytest starts the application with a mock provider server and covers routing, streaming, fallback, limits, budgets, redaction, schema repair, cache isolation, evaluations, agent, MCP, empty requests and the evaluation hooks.
 
 **Consequences.** Behaviour against real providers is checked separately.
 

@@ -182,7 +182,7 @@ The application uses tokens and API keys instead of user accounts.
 | Credential | Local value | Used for |
 | --- | --- | --- |
 | Admin token | `local-admin` (`ADMIN_TOKEN`) | Admin UI and admin routes |
-| Team API key | returned by `POST /api/eval/team` (admin token) | `/v1/chat/completions` |
+| Team API key | returned by `POST /api/eval/team` | `/v1/chat/completions` |
 | Agent key | printed by `python -m tomato.seed` | Agent calls to the gateway |
 
 Demo orders for the refund agent:
@@ -202,8 +202,8 @@ Each order can be refunded once.
 | --- | --- |
 | `POST /v1/chat/completions` | Chat completions, streaming and tool calls; team key required |
 | `GET /v1/models` | Configured models |
-| `POST /api/eval/team` | Create a team and key (`EVAL_HOOKS=1`, admin token); optional body `{"rpm", "budget_inr", "blocked_topics"}` |
-| `GET /api/eval/providers` | Configured providers (`EVAL_HOOKS=1`, admin token) |
+| `POST /api/eval/team` | Create a team and key (`EVAL_HOOKS=1`); `budget_inr` is capped at `HOOK_BUDGET_INR`; optional body `{"rpm", "budget_inr", "blocked_topics"}` |
+| `GET /api/eval/providers` | Configured providers (`EVAL_HOOKS=1`) |
 | `/api/...` | Teams, keys, prompts, datasets, runs, stats, traces, drill; admin token required |
 | `POST /api/agent/chat` | Refund agent; admin token required |
 | `POST /mcp` | MCP server; admin token required |

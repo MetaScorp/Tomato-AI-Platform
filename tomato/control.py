@@ -11,7 +11,7 @@ from .db import execute, fetch, fetchrow, r
 from .providers import client
 
 router = APIRouter(prefix="/api", dependencies=[Depends(admin)])
-hooks = APIRouter(prefix="/api/eval", dependencies=[Depends(admin)])
+hooks = APIRouter(prefix="/api/eval")
 Policy = Literal["cheapest", "fastest", "quality"]
 
 
@@ -260,8 +260,8 @@ class HookTeam(BaseModel):
 @hooks.post("/team")
 async def eval_team(body: HookTeam | None = None):
     options = (body or HookTeam()).model_dump()
-    if options["budget_inr"] is None:
-        options["budget_inr"] = config.HOOK_BUDGET_INR
+    requested = options["budget_inr"]
+    options["budget_inr"] = config.HOOK_BUDGET_INR if requested is None else min(requested, config.HOOK_BUDGET_INR)
     row = await insert_team(Team(**options))
     return {"api_key": await create_key(row["id"])}
 
